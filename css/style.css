@@ -1,10 +1,10 @@
-/* ============ 基础 ============ */
+/* ============ Cơ bản ============ */
 body {
     margin: 0;
     overflow: hidden;
-    background: radial-gradient(circle at center, #0f2027 0%, #203a43 50%, #2c5364 100%);
-    background-color: #050d1a;
-    font-family: 'Times New Roman', serif;
+    background: radial-gradient(circle at center, #08151d 0%, #050d1a 55%, #02050b 100%);
+    background-color: #030811;
+    font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
 }
 
 #canvas-container {
@@ -69,18 +69,65 @@ body {
 
 h1 {
     color: #fceea7;
-    font-size: clamp(28px, 6vw, 56px);
+    font-size: clamp(26px, 5.5vw, 52px);
     margin: 0;
-    font-weight: 400;
-    letter-spacing: 6px;
+    font-weight: 600;
+    letter-spacing: 4px;
     text-shadow: 0 0 50px rgba(252, 238, 167, 0.6);
     background: linear-gradient(to bottom, #fff, #eebb66);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    font-family: 'Cinzel', 'Times New Roman', serif;
-    opacity: 0.9;
+    font-family: 'Playfair Display', Georgia, serif;
+    opacity: 0.92;
     text-align: center;
+}
+
+/* ============ Chỉ số HUD ============ */
+#stats-hud {
+    position: absolute;
+    top: 30px;
+    left: 30px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    pointer-events: none;
+    user-select: none;
+    z-index: 15;
+}
+
+.stat-item {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.stat-label {
+    color: rgba(255, 255, 255, 0.48);
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+.stat-value {
+    color: #ffd700;
+    font-size: 22px;
+    line-height: 1.1;
+    font-weight: 600;
+    text-shadow: 0 0 18px rgba(255, 215, 0, 0.25);
+}
+
+.stat-value.emerald {
+    color: #34d399;
+    text-shadow: 0 0 18px rgba(52, 211, 153, 0.25);
+}
+
+.stat-value small {
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.45);
+    font-weight: 400;
+    letter-spacing: 1px;
+    text-transform: uppercase;
 }
 
 /* ============ 控制按钮 ============ */
@@ -126,6 +173,12 @@ h1 {
     box-shadow: 0 0 20px rgba(212, 175, 55, 0.5);
 }
 
+.accent-btn {
+    border-color: rgba(255, 215, 0, 0.75);
+    color: #ffe27a;
+    background: rgba(45, 34, 8, 0.65);
+}
+
 .hint-text {
     color: rgba(212, 175, 55, 0.5);
     font-size: 9px;
@@ -165,7 +218,16 @@ input[type='file'] {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transform: scaleX(-1); /* 镜像，符合照镜子的直觉 */
+    transform: scaleX(-1); /* Lật gương giống soi gương */
+}
+
+#webcam-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    transform: scaleX(-1);
 }
 
 /* 状态条：默认只在摄像头预览下方显示一行简短提示 */
@@ -286,10 +348,10 @@ input[type='file'] {
 .onboarding-card h2 {
     margin: 0 0 24px;
     color: #fceea7;
-    font-family: 'Cinzel', 'Times New Roman', serif;
+    font-family: 'Playfair Display', Georgia, serif;
     font-size: 20px;
-    font-weight: 400;
-    letter-spacing: 3px;
+    font-weight: 600;
+    letter-spacing: 1px;
 }
 
 .gesture-list {

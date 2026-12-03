@@ -54,6 +54,8 @@ export class Particle {
             (Math.random() - 0.5) * speedMult,
             (Math.random() - 0.5) * speedMult
         );
+        this.wobbleOffset = Math.random() * 10;
+        this.wobbleSpeed = 0.5 + Math.random() * 0.6;
 
         this.calculatePositions();
     }
@@ -114,6 +116,9 @@ export class Particle {
             if (this.type === 'PHOTO') {
                 this.mesh.lookAt(0, this.mesh.position.y, 0);
                 this.mesh.rotateY(Math.PI);
+                const t = clock.elapsedTime;
+                this.mesh.rotation.x += Math.sin(t * this.wobbleSpeed + this.wobbleOffset) * 0.05;
+                this.mesh.rotation.z += Math.cos(t * this.wobbleSpeed * 0.8 + this.wobbleOffset) * 0.05;
             } else {
                 const k = damp(1.0, dt);
                 this.mesh.rotation.x = THREE.MathUtils.lerp(this.mesh.rotation.x, 0, k);

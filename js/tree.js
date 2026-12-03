@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { mainGroup, camera, clock } from './scene.js';
 import { Particle, particleSystem, registerInstancedMesh } from './particle.js';
-import { createCaneTexture } from './utils.js';
+import { damp, createCaneTexture } from './utils.js';
 
 let star = null;
 
@@ -107,13 +107,19 @@ function makeInstancedMesh(geometry, material, count) {
  * 就会看到它的侧面，变成一块没有形状的金片。做成 billboard 之后，
  * 无论树怎么转、用户怎么拖动视角，星星都保持完整的五角形。
  */
-export function updateStar() {
+export function updateStar(dt = 0.016, mode = 'TREE') {
     if (!star) return;
 
-    star.lookAt(camera.position);
+    const baseY = CONFIG.particles.treeHeight / 2 + 1.3;
+    star.position.y = baseY + Math.sin(clock.elapsedTime * 1.8) * 0.25;
+    star.rotation.y += dt * 0.7;
+    star.rotation.z = Math.sin(clock.elapsedTime * 1.1) * 0.08;
 
-    // 轻微的明暗呼吸，让树顶不至于死板
-    star.material.emissiveIntensity = 1.0 + 0.35 * Math.sin(clock.elapsedTime * 1.6);
+    const targetScale = mode === 'TREE' ? 1 : 0.001;
+    const nextScale = THREE.MathUtils.lerp(star.scale.x, targetScale, damp(3.5, dt));
+    star.scale.setScalar(nextScale);
+
+    star.material.emissiveIntensity = 1.2 + 0.45 * Math.sin(clock.elapsedTime * 1.8);
 }
 
 function createStar() {

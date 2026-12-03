@@ -9,6 +9,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 import { CONFIG, STATE } from './config.js';
@@ -100,21 +101,45 @@ function setupControls() {
     controls.update();
 }
 
+const VignetteShader = {
+    uniforms: {
+        tDiffuse: { value: null },
+        offset: { value: 0.95 },
+        darkness: { value: 1.15 },
+    },
+    vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+    `,
+    fragmentShader: /* glsl */ `
+        uniform sampler2D tDiffuse;
+        uniform float offset;
+        uniform float darkness;
+        varying vec2 vUv;
+        void main() {
+            vec4 texel = texture2D(tDiffuse, vUv);
+            vec2 uv = (vUv - vec2(0.5)) * vec2(offset);
+            float vig = clamp(1.0 - dot(uv, uv) * darkness, 0.0, 1.0);
+            gl_FragColor = vec4(texel.rgb * vig, texel.a);
+        }
+    `,
+};
+
 function setupPostProcessing() {
-    // Bloom 在所有档位都保留：这套「香槟金辉光」是项目的整个视觉基调，
-    // 关掉之后画面会立刻发灰发平。它的开销主要跟分辨率走，
-    // 所以低配档是靠降 pixelRatio 和粒子数来省，而不是砍掉辉光。
     const bloomPass = new UnrealBloomPass(
         new THREE.Vector2(window.innerWidth, window.innerHeight),
-        1.5, 0.4, 0.85
+        0.65,
+        0.45,
+        0.72
     );
-    bloomPass.threshold = 0.65;
-    bloomPass.strength = 0.5;
-    bloomPass.radius = 0.4;
 
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     composer.addPass(bloomPass);
+    composer.addPass(new ShaderPass(VignetteShader));
 }
 
 function onResize() {

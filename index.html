@@ -1,25 +1,25 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="vi">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Grand Luxury Tree · 手势控制 3D 圣诞树</title>
-    <meta name="description" content="用手势和照片点亮的 3D 粒子圣诞树，基于 Three.js 与 MediaPipe。">
-    <meta name="theme-color" content="#050d1a">
+    <title>Cây Thông Noel 3D · Điều Khiển Bằng Cử Chỉ</title>
+    <meta name="description" content="Cây thông Noel 3D bằng hạt ánh sáng và ảnh kỷ niệm, điều khiển bằng cử chỉ tay với Three.js và MediaPipe.">
+    <meta name="theme-color" content="#030811">
 
-    <!-- 分享到社交平台时的预览卡片 -->
+    <!-- Thẻ xem trước khi chia sẻ mạng xã hội -->
     <meta property="og:type" content="website">
-    <meta property="og:title" content="Grand Luxury Tree · 手势控制 3D 圣诞树">
-    <meta property="og:description" content="挥挥手就能让这棵粒子圣诞树炸裂成星云，还能把你的照片挂上去。Three.js + MediaPipe，纯前端。">
-    <meta property="og:url" content="https://timo8848.github.io/gesture-Christmas_tree-3d_with_photo/">
-    <meta property="og:image" content="https://timo8848.github.io/gesture-Christmas_tree-3d_with_photo/assets/og-image.png">
+    <meta property="og:title" content="Cây Thông Noel 3D · Điều Khiển Bằng Cử Chỉ">
+    <meta property="og:description" content="Vẫy tay để cây thông Noel bùng nổ thành tinh vân lấp lánh và treo những bức ảnh kỷ niệm của riêng bạn.">
+    <meta property="og:url" content="https://hazzz2120.github.io/4mylove/">
+    <meta property="og:image" content="https://hazzz2120.github.io/4mylove/assets/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&family=Playfair+Display:wght@400;600;700&display=swap">
     <link rel="stylesheet" href="css/style.css">
 
     <script type="importmap">
@@ -36,69 +36,82 @@
 
     <div id="loader">
         <div class="spinner"></div>
-        <div class="loader-text">Loading Memories</div>
+        <div class="loader-text">Đang tải ký ức…</div>
     </div>
 
     <div id="canvas-container"></div>
 
     <div id="ui-layer">
-        <h1>Merry Christmas</h1>
+        <h1>Giáng Sinh An Lành</h1>
+
+        <div id="stats-hud">
+            <div class="stat-item">
+                <span class="stat-label">Ký ức</span>
+                <span class="stat-value"><strong id="stat-photos">0</strong> <small>Ảnh Polaroid</small></span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Lá thông</span>
+                <span class="stat-value emerald"><strong id="stat-foliage">15K</strong> <small>Hạt ngọc lục bảo</small></span>
+            </div>
+        </div>
 
         <div class="controls-wrapper">
             <div class="btn-group">
                 <label class="upload-btn">
-                    Select Folder
+                    Chọn Thư Mục
                     <input type="file" id="folder-input" webkitdirectory directory multiple>
                 </label>
 
                 <label class="upload-btn">
-                    Select Files
+                    Chọn Ảnh
                     <input type="file" id="file-input" multiple accept="image/*">
                 </label>
             </div>
             <div class="btn-group">
-                <button class="upload-btn" id="save-btn" type="button">Save Image</button>
-                <button class="upload-btn" id="help-btn" type="button">Controls</button>
+                <button class="upload-btn accent-btn" id="mode-btn" type="button">Bung Tinh Vân</button>
+                <button class="upload-btn" id="save-btn" type="button">Lưu Ảnh</button>
+                <button class="upload-btn" id="help-btn" type="button">Hướng Dẫn</button>
             </div>
             <p class="hint-text">
-                拖拽旋转 · 滚轮缩放<br>
-                H 隐藏界面 · T 聚成树 · S 散开 · D 调试
+                Kéo để xoay · Cuộn để thu phóng<br>
+                H Ẩn giao diện · T Tụ cây · S Bung sao · D Gỡ lỗi
             </p>
         </div>
     </div>
 
-    <!-- 首次进入的引导：不讲清楚要做什么手势，用户开了摄像头也只会发愣 -->
+    <!-- Hướng dẫn lần đầu -->
     <div id="onboarding" hidden>
         <div class="onboarding-card">
-            <h2>用手势控制这棵树</h2>
+            <h2>Điều khiển cây thông bằng cử chỉ</h2>
             <ul class="gesture-list">
                 <li>
                     <span class="gesture-emoji">✊</span>
-                    <strong>握拳</strong>
-                    <span>粒子聚合成圣诞树</span>
+                    <strong>Nắm tay</strong>
+                    <span>Các hạt tụ lại thành cây thông Noel</span>
                 </li>
                 <li>
                     <span class="gesture-emoji">🖐️</span>
-                    <strong>张开手掌</strong>
-                    <span>炸裂成星云，左右移动手掌转动视角</span>
+                    <strong>Xòe bàn tay</strong>
+                    <span>Bung tỏa thành tinh vân, di chuyển tay để xoay góc nhìn</span>
                 </li>
                 <li>
                     <span class="gesture-emoji">🤏</span>
-                    <strong>捏合手指</strong>
-                    <span>随机抓一张照片放大到眼前</span>
+                    <strong>Chụm ngón tay</strong>
+                    <span>Chọn ngẫu nhiên một bức ảnh phóng to trước mắt</span>
                 </li>
             </ul>
             <p class="onboarding-note">
-                没有摄像头也能玩：拖拽旋转、滚轮缩放，<kbd>T</kbd> / <kbd>S</kbd> 切换形态。
+                Không có camera vẫn trải nghiệm được: kéo để xoay, cuộn để thu phóng, bấm <kbd>T</kbd> / <kbd>S</kbd> hoặc nút trên màn hình để đổi hiệu ứng.
             </p>
-            <button class="upload-btn onboarding-start" id="onboarding-close" type="button">开始</button>
+            <button class="upload-btn onboarding-start" id="onboarding-close" type="button">Bắt Đầu</button>
         </div>
     </div>
 
     <div id="webcam-wrapper">
         <video id="webcam" autoplay playsinline muted></video>
+        <canvas id="webcam-overlay"></canvas>
         <div id="debug-info">—</div>
-        <div id="status-info">Initializing…</div>
+        <div id="status-info">Đang khởi tạo…</div>
     </div>
 
     <script type="module" src="js/main.js"></script>

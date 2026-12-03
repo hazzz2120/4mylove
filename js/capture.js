@@ -6,8 +6,8 @@
  */
 import { composer, renderer } from './scene.js';
 
-const TITLE = 'Merry Christmas';
-const WATERMARK = 'github.com/Timo8848/gesture-Christmas_tree-3d_with_photo';
+const TITLE = 'Giáng Sinh An Lành';
+const WATERMARK = 'hazzz2120.github.io/4mylove';
 
 /**
  * @returns {Promise<boolean>} 是否成功触发保存
@@ -67,8 +67,8 @@ function drawTitle(ctx, width, height) {
     ctx.shadowBlur = 40 * scale;
 
     const size = Math.round(52 * scale);
-    ctx.font = `400 ${size}px Cinzel, "Times New Roman", serif`;
-    ctx.letterSpacing = `${Math.round(6 * scale)}px`;
+    ctx.font = `600 ${size}px "Playfair Display", Georgia, serif`;
+    ctx.letterSpacing = `${Math.round(4 * scale)}px`;
 
     const gradient = ctx.createLinearGradient(0, 60 * scale, 0, 60 * scale + size);
     gradient.addColorStop(0, '#ffffff');

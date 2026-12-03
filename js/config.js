@@ -5,26 +5,62 @@
 
 export const CONFIG = {
     colors: {
-        bg: 0x050d1a,            // 深邃午夜蓝
-        fog: 0x050d1a,
+        bg: 0x030811,            // Đêm đông sâu thẳm
+        fog: 0x030811,
         champagneGold: 0xffd966,
         deepGreen: 0x03180a,
+        emerald: 0x004225,
         accentRed: 0x990000,
+        polaroidBorders: [
+            0xfffaf0,
+            0xf5e6ca,
+            0xe6e6fa,
+            0xffd6e0,
+            0xd8f3dc,
+            0xd0ebff,
+            0xffe5c8,
+        ],
+        fairyLights: [0xff2a4b, 0x22ff66, 0x38a3ff, 0xffe033, 0xffd54f],
     },
 
     /**
-     * 粒子数量按设备能力分档。
-     * 全部装饰物 + 金尘都走 InstancedMesh，所以数量再大也只有个位数 draw call，
-     * 真正的瓶颈是每帧要在 JS 里合成多少个矩阵 —— 手机上降档就是降这个。
+     * Phân cấp số lượng hạt theo cấu hình thiết bị.
      */
     quality: {
-        high:   { count: 1500, dustCount: 2000, snowCount: 1000, pixelRatio: 2 },
-        medium: { count: 1000, dustCount: 1200, snowCount: 600,  pixelRatio: 1.5 },
-        low:    { count: 700,  dustCount: 700,  snowCount: 400,  pixelRatio: 1 },
+        high: {
+            count: 1400,
+            dustCount: 1600,
+            snowCount: 1000,
+            foliageCount: 15000,
+            fairyCount: 400,
+            starCount: 5000,
+            sparkleCount: 600,
+            pixelRatio: 2,
+        },
+        medium: {
+            count: 900,
+            dustCount: 1000,
+            snowCount: 600,
+            foliageCount: 9000,
+            fairyCount: 260,
+            starCount: 3000,
+            sparkleCount: 350,
+            pixelRatio: 1.5,
+        },
+        low: {
+            count: 600,
+            dustCount: 600,
+            snowCount: 400,
+            foliageCount: 5000,
+            fairyCount: 150,
+            starCount: 1500,
+            sparkleCount: 200,
+            pixelRatio: 1,
+        },
     },
 
     particles: {
-        // count / dustCount / snowCount 由 applyQuality() 在启动时按设备填入
+        // count / dustCount / snowCount / foliageCount / fairyCount / starCount / sparkleCount được điền bởi applyQuality()
         treeHeight: 24,
         treeRadius: 8,
     },
@@ -92,8 +128,25 @@ export function applyQuality() {
     const valid = forced !== null && Object.prototype.hasOwnProperty.call(CONFIG.quality, forced);
     const tier = valid ? forced : detectTier();
 
-    const { count, dustCount, snowCount, pixelRatio } = CONFIG.quality[tier];
-    Object.assign(CONFIG.particles, { count, dustCount, snowCount });
+    const {
+        count,
+        dustCount,
+        snowCount,
+        foliageCount,
+        fairyCount,
+        starCount,
+        sparkleCount,
+        pixelRatio,
+    } = CONFIG.quality[tier];
+    Object.assign(CONFIG.particles, {
+        count,
+        dustCount,
+        snowCount,
+        foliageCount,
+        fairyCount,
+        starCount,
+        sparkleCount,
+    });
     Object.assign(CONFIG.render, { pixelRatio });
     CONFIG.activeQuality = tier;
 

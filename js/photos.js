@@ -6,6 +6,7 @@ import { CONFIG } from './config.js';
 import { mainGroup } from './scene.js';
 import { Particle, particleSystem } from './particle.js';
 import { createPlaceholderTexture } from './utils.js';
+import { updateStatsUI } from './ui.js';
 
 /**
  * 黄金角。照片沿螺旋排布时只按高度算角度会退化：
@@ -17,13 +18,16 @@ const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const photoMeshGroup = new THREE.Group();
 const textureLoader = new THREE.TextureLoader();
 
-// 框体几何/材质共享，每张照片只新建一个平面
-const FRAME_GEO = new THREE.BoxGeometry(1.4, 1.4, 0.05);
-const FRAME_MAT = new THREE.MeshStandardMaterial({
-    color: CONFIG.colors.champagneGold,
-    metalness: 1.0,
-    roughness: 0.1,
-});
+// Khung ảnh Polaroid hai mặt với viền cổ điển nhiều sắc độ
+const FRAME_GEO = new THREE.BoxGeometry(1.38, 1.62, 0.04);
+const BORDER_MATS = CONFIG.colors.polaroidBorders.map(
+    (hex) =>
+        new THREE.MeshStandardMaterial({
+            color: hex,
+            roughness: 0.85,
+            metalness: 0.05,
+        })
+);
 
 let layoutQueued = false;
 
@@ -106,22 +110,37 @@ export function addPhotoToScene(texture) {
         else width = height * aspect;
     }
 
-    const frame = new THREE.Mesh(FRAME_GEO, FRAME_MAT);
+    const borderMat = BORDER_MATS[photoCount() % BORDER_MATS.length];
+    const frame = new THREE.Mesh(FRAME_GEO, borderMat);
     frame.scale.set(width / 1.2, height / 1.2, 1);
+    frame.position.y = -0.1 * (height / 1.2);
 
-    const photo = new THREE.Mesh(
-        new THREE.PlaneGeometry(width, height),
-        new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
-    );
-    photo.position.z = 0.04;
+    const photoGeo = new THREE.PlaneGeometry(width, height);
+    const photoMat = new THREE.MeshStandardMaterial({
+        map: texture,
+        roughness: 0.5,
+        metalness: 0,
+        emissive: 0xffffff,
+        emissiveMap: texture,
+        emissiveIntensity: 0.32,
+        side: THREE.FrontSide,
+    });
+
+    const frontPhoto = new THREE.Mesh(photoGeo, photoMat);
+    frontPhoto.position.z = 0.025;
+
+    const backPhoto = new THREE.Mesh(photoGeo, photoMat);
+    backPhoto.position.z = -0.025;
+    backPhoto.rotation.y = Math.PI;
 
     const group = new THREE.Group();
-    group.add(frame, photo);
+    group.add(frame, frontPhoto, backPhoto);
     group.scale.setScalar(0.8);
 
     photoMeshGroup.add(group);
     particleSystem.push(new Particle(group, 'PHOTO'));
 
+    updateStatsUI(photoCount());
     queueLayout();
     return true;
 }

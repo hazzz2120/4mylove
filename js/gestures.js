@@ -5,32 +5,34 @@
  * 都只会让手势失效，绝不能影响 3D 场景的渲染 —— 旧版本把 `await initMediaPipe()`
  * 放在 init() 里且没有兜底，模型下载一失败就永远停在 loading 界面。
  */
-import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
+import { FilesetResolver, HandLandmarker, DrawingUtils } from '@mediapipe/tasks-vision';
 import { CONFIG, STATE } from './config.js';
 import { particleSystem } from './particle.js';
-import { setStatus, setDebug } from './ui.js';
+import { setStatus, setDebug, syncModeButton } from './ui.js';
 
 const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm';
 const MODEL_PATH =
     'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
 const MODE_LABEL = {
-    TREE: '握拳 · 聚成树',
-    SCATTER: '张开 · 星云',
-    FOCUS: '捏合 · 看照片',
+    TREE: 'Nắm tay · Tụ thành cây',
+    SCATTER: 'Xòe tay · Bung tinh vân',
+    FOCUS: 'Chụm ngón · Xem ảnh',
 };
 
-// 连续出错多少帧才提示用户（偶发单帧失败不值得打扰）
+// Số khung hình lỗi liên tiếp trước khi thông báo người dùng
 const ERROR_LIMIT = 30;
 
 let handLandmarker = null;
 let video = null;
+let overlayCanvas = null;
 let lastVideoTime = -1;
 let consecutiveErrors = 0;
 
-/** @returns {Promise<boolean>} 手势是否成功启用 */
+/** @returns {Promise<boolean>} Khởi tạo nhận diện cử chỉ thành công hay không */
 export async function initGestures() {
     video = document.getElementById('webcam');
+    overlayCanvas = document.getElementById('webcam-overlay');
 
     try {
         const vision = await FilesetResolver.forVisionTasks(WASM_PATH);
@@ -40,13 +42,13 @@ export async function initGestures() {
             numHands: 1,
         });
     } catch (err) {
-        console.warn('[tree] 手势模型加载失败，仅鼠标模式可用', err);
-        disableWebcamUI('手势模型加载失败 · 鼠标仍可操作');
+        console.warn('[tree] Không tải được mô hình cử chỉ, chuyển sang điều khiển chuột', err);
+        disableWebcamUI('Không tải được AI · Dùng chuột để xoay');
         return false;
     }
 
     if (!navigator.mediaDevices?.getUserMedia) {
-        disableWebcamUI('此浏览器不支持摄像头 · 鼠标仍可操作');
+        disableWebcamUI('Trình duyệt không hỗ trợ camera · Dùng chuột để xoay');
         return false;
     }
 
@@ -56,11 +58,11 @@ export async function initGestures() {
         });
         video.srcObject = stream;
         video.addEventListener('loadeddata', predictWebcam, { once: true });
-        setStatus('摄像头已开启，伸手试试');
+        setStatus('Camera đã bật · Đưa tay lên để thử');
         return true;
     } catch (err) {
-        console.warn('[tree] 摄像头不可用', err);
-        disableWebcamUI('摄像头不可用 · 鼠标仍可操作');
+        console.warn('[tree] Không thể truy cập camera', err);
+        disableWebcamUI('Không có camera · Dùng chuột để xoay');
         return false;
     }
 }
@@ -84,8 +86,8 @@ function predictWebcam() {
     } catch (err) {
         // 偶发一帧失败无所谓，下一帧再来；连续失败才值得提醒
         if (++consecutiveErrors === ERROR_LIMIT) {
-            console.warn(`[tree] 手势识别连续 ${ERROR_LIMIT} 帧出错，已降级为鼠标操作`, err);
-            setStatus('手势识别异常 · 鼠标仍可操作');
+            console.warn(`[tree] Nhận diện cử chỉ lỗi liên tiếp ${ERROR_LIMIT} khung hình`, err);
+            setStatus('Lỗi nhận diện cử chỉ · Dùng chuột để xoay');
         }
         return;
     }
@@ -97,10 +99,36 @@ function predictWebcam() {
  * 用「相对比例」而非绝对像素距离判定手势，
  * 这样手离摄像头远近不同也能稳定识别。
  */
+function drawHandDebug(landmarks) {
+    if (!overlayCanvas || !video?.videoWidth) return;
+    const ctx = overlayCanvas.getContext('2d');
+    if (!ctx) return;
+
+    const showDebug = document.body.classList.contains('debug-visible');
+    if (!showDebug || !landmarks?.length) {
+        ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+        return;
+    }
+
+    if (overlayCanvas.width !== video.videoWidth || overlayCanvas.height !== video.videoHeight) {
+        overlayCanvas.width = video.videoWidth;
+        overlayCanvas.height = video.videoHeight;
+    }
+    ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+    const drawingUtils = new DrawingUtils(ctx);
+    for (const lm of landmarks) {
+        drawingUtils.drawConnectors(lm, HandLandmarker.HAND_CONNECTIONS, { color: '#FFD700', lineWidth: 2 });
+        drawingUtils.drawLandmarks(lm, { color: '#FF3333', lineWidth: 1, radius: 2 });
+    }
+}
+
 function processGestures(result) {
+    drawHandDebug(result.landmarks);
+
     if (!result.landmarks?.length) {
         STATE.hand.detected = false;
-        setStatus('未检测到手');
+        setStatus('Chưa thấy bàn tay');
         setDebug('—');
         return;
     }
@@ -157,4 +185,5 @@ function processGestures(result) {
     }
 
     setStatus(MODE_LABEL[STATE.mode] ?? STATE.mode);
+    syncModeButton();
 }

@@ -11,21 +11,49 @@ const SEEN_KEY = 'grand-luxury-tree:onboarded';
 let statusEl = null;
 let debugEl = null;
 let onboardingEl = null;
+let modeBtnEl = null;
+let statPhotosEl = null;
+let statFoliageEl = null;
 
 export function initUI() {
     statusEl = document.getElementById('status-info');
     debugEl = document.getElementById('debug-info');
     onboardingEl = document.getElementById('onboarding');
+    modeBtnEl = document.getElementById('mode-btn');
+    statPhotosEl = document.getElementById('stat-photos');
+    statFoliageEl = document.getElementById('stat-foliage');
 
     document.getElementById('file-input').addEventListener('change', handleImageUpload);
     document.getElementById('folder-input').addEventListener('change', handleImageUpload);
     document.getElementById('save-btn').addEventListener('click', onSave);
     document.getElementById('help-btn').addEventListener('click', () => toggleOnboarding(true));
     document.getElementById('onboarding-close').addEventListener('click', () => toggleOnboarding(false));
+    if (modeBtnEl) {
+        modeBtnEl.addEventListener('click', () => {
+            STATE.mode = STATE.mode === 'TREE' ? 'SCATTER' : 'TREE';
+            STATE.focusTarget = null;
+            syncModeButton();
+        });
+    }
 
+    syncModeButton();
     window.addEventListener('keydown', onKeyDown);
 
     if (!isDemoMode() && !hasSeenOnboarding()) toggleOnboarding(true);
+}
+
+export function syncModeButton() {
+    if (!modeBtnEl) return;
+    modeBtnEl.textContent = STATE.mode === 'TREE' ? 'Bung Tinh Vân' : 'Tụ Thành Cây';
+}
+
+export function updateStatsUI(photoTotal, foliageTotal) {
+    if (statPhotosEl && typeof photoTotal === 'number') {
+        statPhotosEl.textContent = photoTotal.toLocaleString('vi-VN');
+    }
+    if (statFoliageEl && typeof foliageTotal === 'number') {
+        statFoliageEl.textContent = `${Math.round(foliageTotal / 1000)}K`;
+    }
 }
 
 /* ---------- 首次引导 ---------- */
@@ -57,14 +85,14 @@ async function onSave(e) {
     const btn = e.currentTarget;
     const label = btn.textContent;
     btn.disabled = true;
-    btn.textContent = 'Saving…';
+    btn.textContent = 'Đang lưu…';
 
     try {
         const ok = await saveImage();
-        btn.textContent = ok ? 'Saved' : 'Failed';
+        btn.textContent = ok ? 'Đã lưu' : 'Thất bại';
     } catch (err) {
-        console.error('[tree] 保存图片失败', err);
-        btn.textContent = 'Failed';
+        console.error('[tree] Lưu ảnh thất bại', err);
+        btn.textContent = 'Thất bại';
     }
 
     setTimeout(() => {
@@ -101,10 +129,12 @@ function onKeyDown(e) {
         case 't':
             STATE.mode = 'TREE';
             STATE.focusTarget = null;
+            syncModeButton();
             break;
         case 's':
             STATE.mode = 'SCATTER';
             STATE.focusTarget = null;
+            syncModeButton();
             break;
     }
 }

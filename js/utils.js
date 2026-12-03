@@ -92,9 +92,9 @@ export function createPlaceholderTexture(index) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
     ctx.fillStyle = 'rgba(255, 228, 160, 0.85)';
-    ctx.font = '500 20px ui-monospace, Menlo, monospace';
+    ctx.font = '500 18px "Be Vietnam Pro", system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('YOUR PHOTO HERE', size / 2, size - 28);
+    ctx.fillText('THÊM ẢNH CỦA BẠN', size / 2, size - 28);
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;

@@ -5,32 +5,31 @@ import { CONFIG, STATE, applyQuality } from './config.js';
 import { initScene, composer, controls, mainGroup, clock } from './scene.js';
 import { createTree, createDust, updateStar } from './tree.js';
 import { createSnow, updateSnow } from './snow.js';
+import { createEffects, updateEffects } from './effects.js';
 import { initPhotos, loadInitialPhotos } from './photos.js';
-import { updateParticles } from './particle.js';
+import { updateParticles, particleSystem } from './particle.js';
 import { initGestures } from './gestures.js';
-import { initUI, hideLoader, setStatus } from './ui.js';
+import { initUI, hideLoader, setStatus, updateStatsUI } from './ui.js';
 import { initDemo, isDemoMode, updateDemo } from './demo.js';
-import { particleSystem } from './particle.js';
 
 function boot() {
     const tier = applyQuality();
     console.info(
-        `[tree] 画质档位：${tier}（装饰物 ${CONFIG.particles.count} / 金尘 ${CONFIG.particles.dustCount} / 雪花 ${CONFIG.particles.snowCount}）` +
-        ' · 可用 ?quality=high|medium|low 强制指定'
+        `[tree] Cấu hình: ${tier} (trang trí ${CONFIG.particles.count} / lá thông ${CONFIG.particles.foliageCount} / đèn ${CONFIG.particles.fairyCount} / tuyết ${CONFIG.particles.snowCount})` +
+        ' · Có thể thêm ?quality=high|medium|low'
     );
 
-    // 要在 initUI 之前确定，否则首次引导会盖在演示画面上
     initDemo(pickRandomPhoto);
 
     initScene();
     createTree();
     createDust();
+    createEffects();
     createSnow();
     initPhotos();
     initUI();
+    updateStatsUI(0, CONFIG.particles.foliageCount);
 
-    // 关键：先让画面动起来再做别的。
-    // 旧版本要 await 完 MediaPipe 才调 animate()，模型下载失败就是一片永久黑屏。
     animate();
     hideLoader();
 
@@ -38,10 +37,10 @@ function boot() {
 
     if (isDemoMode()) return;
 
-    setStatus('正在加载手势模型…');
+    setStatus('Đang tải mô hình cử chỉ…');
     initGestures().then((ok) => {
         if (ok) return;
-        console.info('[tree] 手势不可用，可用鼠标拖拽旋转、滚轮缩放，T / S 切换形态');
+        console.info('[tree] Cử chỉ không khả dụng, dùng chuột kéo để xoay, cuộn để thu phóng, T / S để đổi hiệu ứng');
     });
 }
 
@@ -65,8 +64,9 @@ function animate() {
     mainGroup.updateMatrixWorld(true);
 
     updateParticles(dt, STATE.mode, STATE.focusTarget);
+    updateEffects(dt, STATE.mode);
     updateSnow(dt);
-    updateStar();
+    updateStar(dt, STATE.mode);
 
     controls.update();
     composer.render();

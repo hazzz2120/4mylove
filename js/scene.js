@@ -13,6 +13,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 import { CONFIG, STATE } from './config.js';
+import { damp } from './utils.js';
 
 export let scene;
 export let camera;
@@ -21,6 +22,8 @@ export let composer;
 export let controls;
 /** 整棵树（装饰物 + 金尘 + 照片）都挂在这个 group 上，方便整体旋转。 */
 export let mainGroup;
+
+let bloomPass;
 
 export const clock = new THREE.Clock();
 
@@ -133,7 +136,7 @@ const VignetteShader = {
 };
 
 function setupPostProcessing() {
-    const bloomPass = new UnrealBloomPass(
+    bloomPass = new UnrealBloomPass(
         new THREE.Vector2(window.innerWidth, window.innerHeight),
         0.62,
         0.45,
@@ -144,6 +147,16 @@ function setupPostProcessing() {
     composer.addPass(new RenderPass(scene, camera));
     composer.addPass(bloomPass);
     composer.addPass(new ShaderPass(VignetteShader));
+}
+
+export function updateBloom(dt, mode) {
+    if (!bloomPass) return;
+    const isFocus = mode === 'FOCUS';
+    const targetStrength = isFocus ? 0.15 : 0.62;
+    const targetThreshold = isFocus ? 0.98 : 0.7;
+    const k = damp(6.0, dt);
+    bloomPass.strength = THREE.MathUtils.lerp(bloomPass.strength, targetStrength, k);
+    bloomPass.threshold = THREE.MathUtils.lerp(bloomPass.threshold, targetThreshold, k);
 }
 
 function onResize() {

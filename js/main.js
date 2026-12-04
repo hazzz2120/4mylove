@@ -3,7 +3,7 @@
  */
 import * as THREE from 'three';
 import { CONFIG, STATE, applyQuality } from './config.js';
-import { initScene, composer, controls, mainGroup, clock } from './scene.js';
+import { initScene, composer, controls, mainGroup, clock, updateBloom } from './scene.js';
 import { createTree, createDust, updateStar } from './tree.js';
 import { createSnow, updateSnow } from './snow.js';
 import { createEffects, updateEffects } from './effects.js';
@@ -64,6 +64,7 @@ function animate() {
     updateEffects(dt, STATE.mode);
     updateSnow();
     updateStar(dt, STATE.mode);
+    updateBloom(dt, STATE.mode);
 
     controls.update();
     composer.render();

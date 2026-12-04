@@ -97,6 +97,6 @@ export function createPlaceholderTexture(index) {
     ctx.fillText('THÊM ẢNH CỦA BẠN', size / 2, size - 28);
 
     const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.colorSpace = THREE.NoColorSpace;
     return texture;
 }

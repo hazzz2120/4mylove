@@ -21,10 +21,10 @@ const textureLoader = new THREE.TextureLoader();
 const FRAME_GEO = new THREE.BoxGeometry(1.38, 1.62, 0.04);
 const BORDER_MATS = CONFIG.colors.polaroidBorders.map(
     (hex) =>
-        new THREE.MeshStandardMaterial({
-            color: hex,
-            roughness: 0.85,
-            metalness: 0.05,
+        new THREE.MeshBasicMaterial({
+            color: new THREE.Color(hex).multiplyScalar(0.65),
+            fog: false,
+            toneMapped: false,
         })
 );
 
@@ -81,7 +81,7 @@ function loadPhoto(url) {
         textureLoader.load(
             url,
             (texture) => {
-                texture.colorSpace = THREE.SRGBColorSpace;
+                texture.colorSpace = THREE.NoColorSpace;
                 addPhotoToScene(texture);
                 resolve(true);
             },
@@ -115,14 +115,12 @@ export function addPhotoToScene(texture) {
     frame.position.y = -0.1 * (height / 1.2);
 
     const photoGeo = new THREE.PlaneGeometry(width, height);
-    const photoMat = new THREE.MeshStandardMaterial({
+    const photoMat = new THREE.MeshBasicMaterial({
         map: texture,
-        roughness: 0.5,
-        metalness: 0,
-        emissive: 0xffffff,
-        emissiveMap: texture,
-        emissiveIntensity: 0.32,
+        color: new THREE.Color().setRGB(0.9, 0.9, 0.9, THREE.LinearSRGBColorSpace),
         side: THREE.FrontSide,
+        fog: false,
+        toneMapped: false,
     });
 
     const frontPhoto = new THREE.Mesh(photoGeo, photoMat);
@@ -202,7 +200,7 @@ export function handleImageUpload(event) {
         textureLoader.load(
             url,
             (texture) => {
-                texture.colorSpace = THREE.SRGBColorSpace;
+                texture.colorSpace = THREE.NoColorSpace;
                 addPhotoToScene(texture);
                 URL.revokeObjectURL(url);
             },

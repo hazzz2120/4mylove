@@ -135,9 +135,9 @@ const VignetteShader = {
 function setupPostProcessing() {
     const bloomPass = new UnrealBloomPass(
         new THREE.Vector2(window.innerWidth, window.innerHeight),
-        0.42,
-        0.38,
-        0.78
+        0.62,
+        0.45,
+        0.7
     );
 
     composer = new EffectComposer(renderer);

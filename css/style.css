@@ -166,7 +166,6 @@ input[type='file'] {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transform: scaleX(-1); /* Lật gương giống soi gương */
 }
 
 #webcam-overlay {
@@ -175,7 +174,6 @@ input[type='file'] {
     width: 100%;
     height: 100%;
     pointer-events: none;
-    transform: scaleX(-1);
 }
 
 /* 状态条：默认只在摄像头预览下方显示一行简短提示 */

@@ -55,7 +55,7 @@ export function createSnow() {
                 p.z += cos(uTime * 1.1 + aPhase) * aSway * 0.6;
 
                 vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
-                gl_PointSize = (22.0 * uPixelRatio) / max(-mvPosition.z, 1.0);
+                gl_PointSize = (28.0 * uPixelRatio) / max(-mvPosition.z, 1.0);
                 gl_Position = projectionMatrix * mvPosition;
             }
         `,
@@ -64,7 +64,7 @@ export function createSnow() {
             void main() {
                 vec4 tex = texture2D(uMap, gl_PointCoord);
                 if (tex.a < 0.05) discard;
-                gl_FragColor = vec4(tex.rgb, tex.a * 0.72);
+                gl_FragColor = vec4(tex.rgb, tex.a * 0.85);
             }
         `,
         transparent: true,

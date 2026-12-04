@@ -70,17 +70,14 @@ export class Particle {
         }
 
         const h = CONFIG.particles.treeHeight;
-        const t = Math.pow(Math.random(), 0.78);
+        const t = Math.pow(Math.random(), 0.8);
         const y = t * h - h / 2;
 
-        // Phân tầng tán lá thông 8 lớp tự nhiên + 6 thùy cành
-        const tierWave = 1.0 - ((t * 8.0) % 1.0);
-        const theta = Math.random() * Math.PI * 2;
-        const lobe = 1.0 + 0.11 * Math.sin(theta * 6.0 + Math.floor(t * 8.0) * 1.3);
-        const boughMax = Math.max(CONFIG.particles.treeRadius * (1.0 - t) * (0.68 + 0.34 * tierWave) * lobe, 0.35);
-        const r = boughMax * (0.72 + Math.random() * 0.3);
+        const rMax = Math.max(CONFIG.particles.treeRadius * (1.0 - t), 0.5);
+        const angle = t * 50 * Math.PI + Math.random() * Math.PI;
+        const r = rMax * (0.8 + Math.random() * 0.4);
 
-        this.posTree.set(Math.cos(theta) * r, y, Math.sin(theta) * r);
+        this.posTree.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
     }
 
     /** 在一个球壳里均匀取点，作为散开时的位置。 */

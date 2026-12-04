@@ -147,8 +147,8 @@ function processGestures(result) {
 
     STATE.hand.detected = true;
 
-    // Tọa độ gương: sang phải -> +x, sang trái -> -x, xuống dưới -> +y, lên trên -> -y
-    const rawX = -(middleMCP.x - 0.5) * 2;
+    // Tọa độ đồng bộ trực tiếp với cam không lật: sang phải -> +x, sang trái -> -x
+    const rawX = (middleMCP.x - 0.5) * 2;
     const rawY = (middleMCP.y - 0.5) * 2;
 
     if (!prevHand) {

@@ -1,17 +1,16 @@
 /**
- * 树身：装饰物（方块 / 球 / 拐杖糖）、顶端的星星、悬浮金尘。
- *
- * 装饰物和金尘全部走 InstancedMesh：同一种「几何体 + 材质」的组合只提交一次
- * draw call。合起来 3500 个粒子从 3500 次 draw call 降到 6 次，
- * 这是中低端设备能跑满帧的关键。
+ * Thân cây thông: quả châu bóng, hộp quà, kẹo gậy, thân gỗ, dây kim tuyến xoắn,
+ * ngôi sao đỉnh cây và bụi vàng.
  */
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { mainGroup, camera, clock } from './scene.js';
+import { mainGroup, clock } from './scene.js';
 import { Particle, particleSystem, registerInstancedMesh } from './particle.js';
 import { damp, createCaneTexture } from './utils.js';
 
 let star = null;
+let trunk = null;
+let garland = null;
 
 export function createTree() {
     const caneCurve = new THREE.CatmullRomCurve3([
@@ -22,41 +21,57 @@ export function createTree() {
     ]);
 
     const geo = {
-        sphere: new THREE.SphereGeometry(0.5, 32, 32),
-        box: new THREE.BoxGeometry(0.55, 0.55, 0.55),
-        cane: new THREE.TubeGeometry(caneCurve, 16, 0.08, 8, false),
+        sphere: new THREE.SphereGeometry(0.45, 16, 16),
+        box: new THREE.BoxGeometry(0.52, 0.52, 0.52),
+        cane: new THREE.TubeGeometry(caneCurve, 12, 0.075, 8, false),
     };
 
     const mat = {
         gold: new THREE.MeshStandardMaterial({
             color: CONFIG.colors.champagneGold,
-            metalness: 1.0, roughness: 0.1,
-            envMapIntensity: 2.0,
-            emissive: 0x443300, emissiveIntensity: 0.3,
+            metalness: 0.92,
+            roughness: 0.14,
+            envMapIntensity: 1.8,
+            emissive: 0x332400,
+            emissiveIntensity: 0.2,
         }),
-        green: new THREE.MeshStandardMaterial({
-            color: CONFIG.colors.deepGreen,
-            metalness: 0.2, roughness: 0.8,
-            emissive: 0x002200, emissiveIntensity: 0.2,
+        silver: new THREE.MeshStandardMaterial({
+            color: 0xeef2f6,
+            metalness: 0.9,
+            roughness: 0.16,
+            envMapIntensity: 1.7,
+            emissive: 0x1a202c,
+            emissiveIntensity: 0.15,
         }),
         red: new THREE.MeshPhysicalMaterial({
-            color: CONFIG.colors.accentRed,
-            metalness: 0.3, roughness: 0.2, clearcoat: 1.0,
-            emissive: 0x330000,
+            color: 0xb81424,
+            metalness: 0.35,
+            roughness: 0.18,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.1,
+            emissive: 0x260004,
         }),
-        cane: new THREE.MeshStandardMaterial({ map: createCaneTexture(), roughness: 0.4 }),
+        giftRed: new THREE.MeshStandardMaterial({
+            color: 0xa31621,
+            metalness: 0.25,
+            roughness: 0.35,
+            emissive: 0x1c0003,
+        }),
+        cane: new THREE.MeshStandardMaterial({
+            map: createCaneTexture(),
+            roughness: 0.35,
+        }),
     };
 
-    // 每种装饰物的出现权重，加起来是 1
     const kinds = [
-        { type: 'BOX',          geo: geo.box,    mat: mat.green, weight: 0.40 },
-        { type: 'GOLD_BOX',     geo: geo.box,    mat: mat.gold,  weight: 0.30 },
-        { type: 'GOLD_SPHERE',  geo: geo.sphere, mat: mat.gold,  weight: 0.22 },
-        { type: 'RED',          geo: geo.sphere, mat: mat.red,   weight: 0.05 },
-        { type: 'CANE',         geo: geo.cane,   mat: mat.cane,  weight: 0.03 },
+        { type: 'GOLD_SPHERE',   geo: geo.sphere, mat: mat.gold,    weight: 0.34 },
+        { type: 'RED',           geo: geo.sphere, mat: mat.red,     weight: 0.26 },
+        { type: 'SILVER_SPHERE', geo: geo.sphere, mat: mat.silver,  weight: 0.16 },
+        { type: 'GOLD_BOX',      geo: geo.box,    mat: mat.gold,    weight: 0.11 },
+        { type: 'RED_BOX',       geo: geo.box,    mat: mat.giftRed, weight: 0.08 },
+        { type: 'CANE',          geo: geo.cane,   mat: mat.cane,    weight: 0.05 },
     ];
 
-    // InstancedMesh 的容量必须提前确定，所以先掷骰子决定每种各有几个
     const assignments = rollKinds(kinds, CONFIG.particles.count);
 
     kinds.forEach((kind, k) => {
@@ -67,17 +82,22 @@ export function createTree() {
 
         for (let i = 0; i < total; i++) {
             const holder = new THREE.Object3D();
-            holder.scale.setScalar(0.4 + Math.random() * 0.5);
+            holder.scale.setScalar(0.38 + Math.random() * 0.45);
             holder.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
             particleSystem.push(new Particle(holder, kind.type, false, { mesh: instanced, index: i }));
         }
     });
 
+    trunk = createTrunk();
+    mainGroup.add(trunk);
+
+    garland = createGarland();
+    mainGroup.add(garland);
+
     star = createStar();
     mainGroup.add(star);
 }
 
-/** 按权重把 total 个名额分配给各种装饰物。 */
 function rollKinds(kinds, total) {
     const counts = new Array(kinds.length).fill(0);
 
@@ -94,39 +114,83 @@ function rollKinds(kinds, total) {
 function makeInstancedMesh(geometry, material, count) {
     const mesh = new THREE.InstancedMesh(geometry, material, count);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    // 粒子散开后会远超初始包围球，交给 GPU 画就好，不值得每帧重算
     mesh.frustumCulled = false;
     mainGroup.add(mesh);
     return registerInstancedMesh(mesh);
 }
 
-/**
- * 让星星始终正对镜头。
- *
- * 星星是一个沿 Z 轴挤出的扁平五角星，而整棵树是持续自转的 —— 每转过 90°
- * 就会看到它的侧面，变成一块没有形状的金片。做成 billboard 之后，
- * 无论树怎么转、用户怎么拖动视角，星星都保持完整的五角形。
- */
+function createTrunk() {
+    const h = CONFIG.particles.treeHeight;
+    const geometry = new THREE.CylinderGeometry(0.45, 0.95, 4.2, 12);
+    const material = new THREE.MeshStandardMaterial({
+        color: 0x3b2314,
+        roughness: 0.95,
+        metalness: 0.05,
+    });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(0, -h / 2 - 1.4, 0);
+    return mesh;
+}
+
+function createGarland() {
+    const h = CONFIG.particles.treeHeight * 0.92;
+    const rBase = CONFIG.particles.treeRadius + 0.35;
+    const turns = 5.5;
+    const steps = 110;
+    const points = [];
+
+    for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const y = t * h - h / 2;
+        const r = Math.max(rBase * (1 - t * 0.94), 0.35);
+        const angle = t * Math.PI * 2 * turns;
+        const sag = Math.sin(t * Math.PI * turns * 2) * 0.14;
+        points.push(new THREE.Vector3(Math.cos(angle) * r, y + sag, Math.sin(angle) * r));
+    }
+
+    const curve = new THREE.CatmullRomCurve3(points);
+    const geometry = new THREE.TubeGeometry(curve, 120, 0.055, 6, false);
+    const material = new THREE.MeshStandardMaterial({
+        color: 0xf6d365,
+        metalness: 0.95,
+        roughness: 0.18,
+        emissive: 0x553d00,
+        emissiveIntensity: 0.35,
+    });
+    return new THREE.Mesh(geometry, material);
+}
+
 export function updateStar(dt = 0.016, mode = 'TREE') {
-    if (!star) return;
-
-    const baseY = CONFIG.particles.treeHeight / 2 + 1.3;
-    star.position.y = baseY + Math.sin(clock.elapsedTime * 1.8) * 0.25;
-    star.rotation.y += dt * 0.7;
-    star.rotation.z = Math.sin(clock.elapsedTime * 1.1) * 0.08;
-
     const targetScale = mode === 'TREE' ? 1 : 0.001;
-    const nextScale = THREE.MathUtils.lerp(star.scale.x, targetScale, damp(3.5, dt));
-    star.scale.setScalar(nextScale);
+    const k = damp(3.5, dt);
 
-    star.material.emissiveIntensity = 1.2 + 0.45 * Math.sin(clock.elapsedTime * 1.8);
+    if (star) {
+        const baseY = CONFIG.particles.treeHeight / 2 + 1.3;
+        star.position.y = baseY + Math.sin(clock.elapsedTime * 1.8) * 0.22;
+        star.rotation.y += dt * 0.7;
+        star.rotation.z = Math.sin(clock.elapsedTime * 1.1) * 0.08;
+
+        const nextScale = THREE.MathUtils.lerp(star.scale.x, targetScale, k);
+        star.scale.setScalar(nextScale);
+        star.material.emissiveIntensity = 1.1 + 0.38 * Math.sin(clock.elapsedTime * 1.8);
+    }
+
+    if (trunk) {
+        const s = THREE.MathUtils.lerp(trunk.scale.x, targetScale, k);
+        trunk.scale.setScalar(s);
+    }
+
+    if (garland) {
+        const s = THREE.MathUtils.lerp(garland.scale.x, targetScale, k);
+        garland.scale.setScalar(s);
+    }
 }
 
 function createStar() {
     const shape = new THREE.Shape();
     const points = 5;
-    const outerRadius = 1.5;
-    const innerRadius = 0.7;
+    const outerRadius = 1.45;
+    const innerRadius = 0.65;
 
     for (let i = 0; i < points * 2; i++) {
         const angle = (i * Math.PI) / points + Math.PI / 2;
@@ -139,7 +203,7 @@ function createStar() {
     shape.closePath();
 
     const geometry = new THREE.ExtrudeGeometry(shape, {
-        depth: 0.4,
+        depth: 0.38,
         bevelEnabled: true,
         bevelThickness: 0.1,
         bevelSize: 0.1,
@@ -149,22 +213,28 @@ function createStar() {
 
     const material = new THREE.MeshStandardMaterial({
         color: 0xffdd88,
-        emissive: 0xffaa00, emissiveIntensity: 1.0,
-        metalness: 1.0, roughness: 0,
+        emissive: 0xffaa00,
+        emissiveIntensity: 1.1,
+        metalness: 1.0,
+        roughness: 0.08,
     });
 
-    const star = new THREE.Mesh(geometry, material);
-    star.position.set(0, CONFIG.particles.treeHeight / 2 + 1.2, 0);
-    return star;
+    const starMesh = new THREE.Mesh(geometry, material);
+    starMesh.position.set(0, CONFIG.particles.treeHeight / 2 + 1.3, 0);
+
+    const starLight = new THREE.PointLight(0xffe082, 3.5, 16);
+    starMesh.add(starLight);
+
+    return starMesh;
 }
 
-/** 悬浮的金色尘埃，只在「散开」状态下可见。 */
+/** Bụi vàng lơ lửng khi bung tinh vân. */
 export function createDust() {
     const count = CONFIG.particles.dustCount;
     if (!count) return;
 
     const geometry = new THREE.TetrahedronGeometry(0.08, 0);
-    const material = new THREE.MeshBasicMaterial({ color: 0xffeebb, transparent: true, opacity: 0.8 });
+    const material = new THREE.MeshBasicMaterial({ color: 0xffeebb, transparent: true, opacity: 0.72 });
     const instanced = makeInstancedMesh(geometry, material, count);
 
     for (let i = 0; i < count; i++) {

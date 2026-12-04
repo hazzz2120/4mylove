@@ -11,6 +11,7 @@ body {
     position: absolute;
     inset: 0;
     z-index: 1;
+    touch-action: none;
 }
 
 /* ============ 加载遮罩 ============ */
@@ -83,53 +84,6 @@ h1 {
     text-align: center;
 }
 
-/* ============ Chỉ số HUD ============ */
-#stats-hud {
-    position: absolute;
-    top: 30px;
-    left: 30px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    pointer-events: none;
-    user-select: none;
-    z-index: 15;
-}
-
-.stat-item {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-
-.stat-label {
-    color: rgba(255, 255, 255, 0.48);
-    font-size: 10px;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-}
-
-.stat-value {
-    color: #ffd700;
-    font-size: 22px;
-    line-height: 1.1;
-    font-weight: 600;
-    text-shadow: 0 0 18px rgba(255, 215, 0, 0.25);
-}
-
-.stat-value.emerald {
-    color: #34d399;
-    text-shadow: 0 0 18px rgba(52, 211, 153, 0.25);
-}
-
-.stat-value small {
-    font-size: 10px;
-    color: rgba(255, 255, 255, 0.45);
-    font-weight: 400;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-}
-
 /* ============ 控制按钮 ============ */
 .controls-wrapper {
     position: absolute;
@@ -171,12 +125,6 @@ h1 {
     background: #d4af37;
     color: #000;
     box-shadow: 0 0 20px rgba(212, 175, 55, 0.5);
-}
-
-.accent-btn {
-    border-color: rgba(255, 215, 0, 0.75);
-    color: #ffe27a;
-    background: rgba(45, 34, 8, 0.65);
 }
 
 .hint-text {

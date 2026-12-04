@@ -6,7 +6,6 @@ import { CONFIG } from './config.js';
 import { mainGroup } from './scene.js';
 import { Particle, particleSystem } from './particle.js';
 import { createPlaceholderTexture } from './utils.js';
-import { updateStatsUI } from './ui.js';
 
 /**
  * 黄金角。照片沿螺旋排布时只按高度算角度会退化：
@@ -140,7 +139,6 @@ export function addPhotoToScene(texture) {
     photoMeshGroup.add(group);
     particleSystem.push(new Particle(group, 'PHOTO'));
 
-    updateStatsUI(photoCount());
     queueLayout();
     return true;
 }

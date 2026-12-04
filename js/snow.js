@@ -1,5 +1,5 @@
 /**
- * 飘雪。挂在 scene 而非 mainGroup 上，所以树旋转时雪不会跟着转。
+ * Tuyết rơi bằng GPU Shader — không lặp CPU mỗi khung hình nên giữ 60 FPS mượt mà.
  */
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
@@ -7,68 +7,78 @@ import { scene, clock } from './scene.js';
 import { createSnowflakeTexture } from './utils.js';
 
 const AREA = { x: 100, y: 60, z: 60 };
-const RESET_BELOW = -30;
-const RESET_TO = 30;
-
-let snowSystem = null;
-/**
- * 每片雪花的下落速度与摆动幅度。
- * 原来这些值被塞进了名为 `userData` 的 BufferAttribute —— 着色器根本用不到，
- * 却每帧都占着显存。放在普通数组里就好。
- */
-let fallSpeeds = null;
-let swayAmounts = null;
+let snowMat = null;
 
 export function createSnow() {
     const count = CONFIG.particles.snowCount;
     const positions = new Float32Array(count * 3);
-    fallSpeeds = new Float32Array(count);
-    swayAmounts = new Float32Array(count);
+    const speeds = new Float32Array(count);
+    const sways = new Float32Array(count);
+    const phases = new Float32Array(count);
 
     for (let i = 0; i < count; i++) {
         positions[i * 3] = THREE.MathUtils.randFloatSpread(AREA.x);
         positions[i * 3 + 1] = THREE.MathUtils.randFloatSpread(AREA.y);
         positions[i * 3 + 2] = THREE.MathUtils.randFloatSpread(AREA.z);
 
-        fallSpeeds[i] = 6 + Math.random() * 12;   // 单位/秒
-        swayAmounts[i] = 0.1 + Math.random() * 0.5;
+        speeds[i] = 5 + Math.random() * 9;
+        sways[i] = 0.4 + Math.random() * 0.9;
+        phases[i] = Math.random() * Math.PI * 2;
     }
 
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('aSpeed', new THREE.BufferAttribute(speeds, 1));
+    geometry.setAttribute('aSway', new THREE.BufferAttribute(sways, 1));
+    geometry.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
 
-    const material = new THREE.PointsMaterial({
-        color: 0xffffff,
-        size: 0.4,
-        map: createSnowflakeTexture(),
+    snowMat = new THREE.ShaderMaterial({
+        uniforms: {
+            uTime: { value: 0 },
+            uPixelRatio: { value: CONFIG.render.pixelRatio || 1 },
+            uHeight: { value: AREA.y },
+            uMap: { value: createSnowflakeTexture() },
+        },
+        vertexShader: /* glsl */ `
+            uniform float uTime;
+            uniform float uPixelRatio;
+            uniform float uHeight;
+            attribute float aSpeed;
+            attribute float aSway;
+            attribute float aPhase;
+
+            void main() {
+                vec3 p = position;
+                float halfH = uHeight * 0.5;
+                p.y = mod(p.y - uTime * aSpeed + halfH, uHeight) - halfH;
+                p.x += sin(uTime * 1.4 + aPhase) * aSway;
+                p.z += cos(uTime * 1.1 + aPhase) * aSway * 0.6;
+
+                vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+                gl_PointSize = (22.0 * uPixelRatio) / max(-mvPosition.z, 1.0);
+                gl_Position = projectionMatrix * mvPosition;
+            }
+        `,
+        fragmentShader: /* glsl */ `
+            uniform sampler2D uMap;
+            void main() {
+                vec4 tex = texture2D(uMap, gl_PointCoord);
+                if (tex.a < 0.05) discard;
+                gl_FragColor = vec4(tex.rgb, tex.a * 0.72);
+            }
+        `,
         transparent: true,
-        opacity: 0.8,
-        blending: THREE.AdditiveBlending,
         depthWrite: false,
+        blending: THREE.AdditiveBlending,
     });
 
-    snowSystem = new THREE.Points(geometry, material);
+    const snowSystem = new THREE.Points(geometry, snowMat);
     snowSystem.frustumCulled = false;
     scene.add(snowSystem);
 }
 
-export function updateSnow(dt) {
-    if (!snowSystem) return;
-
-    const positions = snowSystem.geometry.attributes.position.array;
-    const t = clock.elapsedTime;
-
-    for (let i = 0; i < CONFIG.particles.snowCount; i++) {
-        // 乘 dt：原实现每帧固定位移，144Hz 屏幕上雪会下得比 60Hz 快一倍多
-        positions[i * 3 + 1] -= fallSpeeds[i] * dt;
-        positions[i * 3] += Math.sin(t * 2 + i) * swayAmounts[i] * dt;
-
-        if (positions[i * 3 + 1] < RESET_BELOW) {
-            positions[i * 3] = THREE.MathUtils.randFloatSpread(AREA.x);
-            positions[i * 3 + 1] = RESET_TO;
-            positions[i * 3 + 2] = THREE.MathUtils.randFloatSpread(AREA.z);
-        }
+export function updateSnow() {
+    if (snowMat) {
+        snowMat.uniforms.uTime.value = clock.elapsedTime;
     }
-
-    snowSystem.geometry.attributes.position.needsUpdate = true;
 }

@@ -1,14 +1,14 @@
 /**
- * MediaPipe 手势识别。
+ * Nhận diện cử chỉ tay bằng MediaPipe.
  *
- * 设计前提：这一整块都是「锦上添花」。没有摄像头、用户拒绝授权、CDN 连不上，
- * 都只会让手势失效，绝不能影响 3D 场景的渲染 —— 旧版本把 `await initMediaPipe()`
- * 放在 init() 里且没有兜底，模型下载一失败就永远停在 loading 界面。
+ * Thiết kế theo hướng bổ trợ: nếu không có camera, người dùng từ chối quyền,
+ * hoặc CDN lỗi, cảnh 3D vẫn chạy mượt với thao tác kéo/vuốt và phím tắt.
  */
+import * as THREE from 'three';
 import { FilesetResolver, HandLandmarker, DrawingUtils } from '@mediapipe/tasks-vision';
 import { CONFIG, STATE } from './config.js';
 import { particleSystem } from './particle.js';
-import { setStatus, setDebug, syncModeButton } from './ui.js';
+import { setStatus, setDebug } from './ui.js';
 
 const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm';
 const MODEL_PATH =
@@ -20,14 +20,17 @@ const MODE_LABEL = {
     FOCUS: 'Chụm ngón · Xem ảnh',
 };
 
-// Số khung hình lỗi liên tiếp trước khi thông báo người dùng
 const ERROR_LIMIT = 30;
+const DETECT_INTERVAL_MS = 42; // ~24 FPS nhận diện tay để giữ khung hình 3D 60 FPS mượt mà
 
 let handLandmarker = null;
 let video = null;
 let overlayCanvas = null;
 let lastVideoTime = -1;
+let lastDetectTime = 0;
 let consecutiveErrors = 0;
+let prevHand = null;
+let smoothHand = { x: 0, y: 0 };
 
 /** @returns {Promise<boolean>} Khởi tạo nhận diện cử chỉ thành công hay không */
 export async function initGestures() {
@@ -43,12 +46,12 @@ export async function initGestures() {
         });
     } catch (err) {
         console.warn('[tree] Không tải được mô hình cử chỉ, chuyển sang điều khiển chuột', err);
-        disableWebcamUI('Không tải được AI · Dùng chuột để xoay');
+        disableWebcamUI('Không tải được AI · Kéo hoặc vuốt để xoay');
         return false;
     }
 
     if (!navigator.mediaDevices?.getUserMedia) {
-        disableWebcamUI('Trình duyệt không hỗ trợ camera · Dùng chuột để xoay');
+        disableWebcamUI('Trình duyệt không hỗ trợ camera · Kéo hoặc vuốt để xoay');
         return false;
     }
 
@@ -58,11 +61,11 @@ export async function initGestures() {
         });
         video.srcObject = stream;
         video.addEventListener('loadeddata', predictWebcam, { once: true });
-        setStatus('Camera đã bật · Đưa tay lên để thử');
+        setStatus('Camera đã bật · Đưa tay lên để xoay cây');
         return true;
     } catch (err) {
         console.warn('[tree] Không thể truy cập camera', err);
-        disableWebcamUI('Không có camera · Dùng chuột để xoay');
+        disableWebcamUI('Không có camera · Kéo hoặc vuốt để xoay');
         return false;
     }
 }
@@ -74,20 +77,21 @@ function disableWebcamUI(message) {
 }
 
 function predictWebcam() {
-    // rAF 必须排在最前：一旦 detectForVideo 抛错（video 尚未就绪、GPU 上下文
-    // 丢失、ROI 异常），循环就再也排不上队，手势会在余下的整个会话里静默失效。
     requestAnimationFrame(predictWebcam);
 
-    if (!handLandmarker || video.currentTime === lastVideoTime) return;
+    const now = performance.now();
+    if (!handLandmarker || video.currentTime === lastVideoTime || now - lastDetectTime < DETECT_INTERVAL_MS) {
+        return;
+    }
     lastVideoTime = video.currentTime;
+    lastDetectTime = now;
 
     try {
-        processGestures(handLandmarker.detectForVideo(video, performance.now()));
+        processGestures(handLandmarker.detectForVideo(video, now));
     } catch (err) {
-        // 偶发一帧失败无所谓，下一帧再来；连续失败才值得提醒
         if (++consecutiveErrors === ERROR_LIMIT) {
             console.warn(`[tree] Nhận diện cử chỉ lỗi liên tiếp ${ERROR_LIMIT} khung hình`, err);
-            setStatus('Lỗi nhận diện cử chỉ · Dùng chuột để xoay');
+            setStatus('Lỗi nhận diện cử chỉ · Kéo hoặc vuốt để xoay');
         }
         return;
     }
@@ -95,10 +99,6 @@ function predictWebcam() {
     consecutiveErrors = 0;
 }
 
-/**
- * 用「相对比例」而非绝对像素距离判定手势，
- * 这样手离摄像头远近不同也能稳定识别。
- */
 function drawHandDebug(landmarks) {
     if (!overlayCanvas || !video?.videoWidth) return;
     const ctx = overlayCanvas.getContext('2d');
@@ -128,6 +128,7 @@ function processGestures(result) {
 
     if (!result.landmarks?.length) {
         STATE.hand.detected = false;
+        prevHand = null;
         setStatus('Chưa thấy bàn tay');
         setDebug('—');
         return;
@@ -135,24 +136,57 @@ function processGestures(result) {
 
     const lm = result.landmarks[0];
     const wrist = lm[0];
-    const middleMCP = lm[9];   // 中指指根
+    const middleMCP = lm[9];
 
-    // 以「手腕→中指指根」为基准长度，抵消远近带来的尺度差异。
-    // 这道门槛必须在写 STATE.hand 之前：手太小说明人离得很远或识别不稳，
-    // 此时的坐标抖得厉害，一旦写进去就会直接甩动 SCATTER 模式下的视角。
     const handSize = Math.hypot(middleMCP.x - wrist.x, middleMCP.y - wrist.y);
     if (handSize < CONFIG.gestures.minHandSize) {
         STATE.hand.detected = false;
+        prevHand = null;
         return;
     }
 
     STATE.hand.detected = true;
 
-    // 取负号做镜像：预览画面用 CSS scaleX(-1) 翻转过（照镜子的直觉），
-    // 而 MediaPipe 给的是未翻转的原始坐标。不翻的话，用户看着预览里手往右移，
-    // 树却往反方向转 —— 画面和操作对不上。
-    STATE.hand.x = -(middleMCP.x - 0.5) * 2;
-    STATE.hand.y = (middleMCP.y - 0.5) * 2;
+    // Tọa độ gương: sang phải -> +x, sang trái -> -x, xuống dưới -> +y, lên trên -> -y
+    const rawX = -(middleMCP.x - 0.5) * 2;
+    const rawY = (middleMCP.y - 0.5) * 2;
+
+    if (!prevHand) {
+        smoothHand.x = rawX;
+        smoothHand.y = rawY;
+        prevHand = { x: rawX, y: rawY };
+    } else {
+        const alpha = 0.35;
+        smoothHand.x += (rawX - smoothHand.x) * alpha;
+        smoothHand.y += (rawY - smoothHand.y) * alpha;
+
+        if (STATE.mode !== 'FOCUS') {
+            const dx = smoothHand.x - prevHand.x;
+            const dy = smoothHand.y - prevHand.y;
+
+            if (Math.abs(dx) > 0.002) {
+                STATE.targetRotation.y += dx * 4.2;
+            }
+            if (Math.abs(dy) > 0.002) {
+                STATE.targetRotation.x = THREE.MathUtils.clamp(
+                    STATE.targetRotation.x + dy * 2.4,
+                    -0.75,
+                    0.75
+                );
+            }
+
+            // Đưa tay sát mép trái/phải để xoay liên tục theo hướng đó
+            if (Math.abs(smoothHand.x) > 0.58) {
+                STATE.targetRotation.y += Math.sign(smoothHand.x) * (Math.abs(smoothHand.x) - 0.58) * 0.08;
+            }
+        }
+
+        prevHand.x = smoothHand.x;
+        prevHand.y = smoothHand.y;
+    }
+
+    STATE.hand.x = smoothHand.x;
+    STATE.hand.y = smoothHand.y;
 
     const tips = [lm[8], lm[12], lm[16], lm[20]];
     const avgTipDist =
@@ -167,7 +201,6 @@ function processGestures(result) {
 
     const g = CONFIG.gestures;
 
-    // 先判握拳：否则大拇指贴近食指时会被误判成「捏合」
     if (extensionRatio < g.fistExtensionRatio) {
         STATE.mode = 'TREE';
         STATE.focusTarget = null;
@@ -185,5 +218,4 @@ function processGestures(result) {
     }
 
     setStatus(MODE_LABEL[STATE.mode] ?? STATE.mode);
-    syncModeButton();
 }

@@ -1,9 +1,9 @@
 /**
  * Hiệu ứng 3D nâng cao:
- * - Tán lá ngọc lục bảo (Foliage Shader Cloud) biến hình mượt giữa tinh vân và cây thông
- * - Đèn nháy đa sắc (Fairy Lights) phát sáng HDR kết hợp Bloom
+ * - Tán lá thông phân tầng 8 lớp có độ sâu màu sắc và chóp tuyết nhẹ (NormalBlending)
+ * - Đèn nháy đa sắc dịu mắt (Fairy Lights)
  * - Bầu trời sao sâu thẳm (Cosmic Starfield)
- * - Hạt lấp lánh bạc/vàng bay lơ lửng (Sparkles)
+ * - Hạt lấp lánh nhẹ nhàng, tự nhiên (Sparkles)
  */
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
@@ -16,7 +16,6 @@ let starfieldMat = null;
 let sparkleMat = null;
 let morphProgress = 1; // 1 = TREE, 0 = SCATTER
 
-/** Tạo toàn bộ hiệu ứng 3D bổ sung. */
 export function createEffects() {
     createFoliage();
     createFairyLights();
@@ -24,7 +23,6 @@ export function createEffects() {
     createSparkles();
 }
 
-/** Cập nhật shader uniforms và độ biến hình mỗi khung hình. */
 export function updateEffects(dt, mode) {
     const targetProgress = mode === 'TREE' ? 1 : 0;
     morphProgress = THREE.MathUtils.lerp(morphProgress, targetProgress, damp(2.2, dt));
@@ -46,48 +44,62 @@ export function updateEffects(dt, mode) {
     }
 }
 
-/* ---------- 1. Tán lá ngọc lục bảo (Emerald Foliage Shader) ---------- */
+/* ---------- 1. Tán lá thông phân tầng chân thực ---------- */
 
 function createFoliage() {
-    const count = CONFIG.particles.foliageCount || 12000;
+    const count = CONFIG.particles.foliageCount || 9000;
     const h = CONFIG.particles.treeHeight;
-    const rBase = CONFIG.particles.treeRadius * 1.05;
+    const rBase = CONFIG.particles.treeRadius * 1.04;
 
     const positions = new Float32Array(count * 3);
     const targetPositions = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
     const randoms = new Float32Array(count);
 
-    const palette = [
-        new THREE.Color(0x004225),
-        new THREE.Color(0x0b5d33),
-        new THREE.Color(0x1b7a46),
-    ];
+    const corePine = new THREE.Color(0x072b18);
+    const midPine = new THREE.Color(0x11552e);
+    const outerFir = new THREE.Color(0x1f7240);
+    const frostedTip = new THREE.Color(0x9cc7b0);
 
     for (let i = 0; i < count; i++) {
-        // Vị trí hỗn loạn trong hình cầu bán kính ~26
+        // Vị trí bung tinh vân
         const u = Math.random();
         const v = Math.random();
-        const theta = u * Math.PI * 2;
+        const thetaChaos = u * Math.PI * 2;
         const phi = Math.acos(2 * v - 1);
-        const radius = 10 + Math.cbrt(Math.random()) * 16;
+        const radiusChaos = 10 + Math.cbrt(Math.random()) * 16;
 
-        positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
-        positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
-        positions[i * 3 + 2] = radius * Math.cos(phi);
+        positions[i * 3] = radiusChaos * Math.sin(phi) * Math.cos(thetaChaos);
+        positions[i * 3 + 1] = radiusChaos * Math.sin(phi) * Math.sin(thetaChaos);
+        positions[i * 3 + 2] = radiusChaos * Math.cos(phi);
 
-        // Vị trí hình nón cây thông
-        const y = Math.random() * h - h / 2;
-        const normalizedY = (y + h / 2) / h;
-        const maxR = Math.max(rBase * (1 - normalizedY), 0.35);
+        // Vị trí tán lá thông phân 8 tầng + 6 thùy cành
+        const t = Math.pow(Math.random(), 0.78);
+        const y = t * h - h / 2;
+        const tierWave = 1.0 - ((t * 8.0) % 1.0);
         const treeTheta = Math.random() * Math.PI * 2;
-        const treeR = Math.pow(Math.random(), 0.55) * maxR;
+        const lobe = 1.0 + 0.11 * Math.sin(treeTheta * 6.0 + Math.floor(t * 8.0) * 1.3);
+        const boughMax = Math.max(rBase * (1.0 - t) * (0.68 + 0.34 * tierWave) * lobe, 0.3);
+
+        const radialFactor = Math.pow(Math.random(), 0.55);
+        const treeR = radialFactor * boughMax;
 
         targetPositions[i * 3] = treeR * Math.cos(treeTheta);
         targetPositions[i * 3 + 1] = y;
         targetPositions[i * 3 + 2] = treeR * Math.sin(treeTheta);
 
-        const c = palette[Math.floor(Math.random() * palette.length)];
+        // Phân màu theo độ sâu cành lá + điểm nhẹ tuyết ở chóp ngoài
+        let c;
+        if (radialFactor < 0.45) {
+            c = corePine;
+        } else if (radialFactor < 0.8) {
+            c = midPine;
+        } else if (Math.random() < 0.1) {
+            c = frostedTip;
+        } else {
+            c = outerFir;
+        }
+
         colors[i * 3] = c.r;
         colors[i * 3 + 1] = c.g;
         colors[i * 3 + 2] = c.b;
@@ -123,15 +135,15 @@ function createFoliage() {
 
             void main() {
                 float t = cubicInOut(clamp(uProgress, 0.0, 1.0));
-                vec3 shimmer = vec3(
-                    sin(uTime * 1.5 + aTargetPos.x * 0.7 + aRandom * 6.28),
-                    cos(uTime * 1.2 + aTargetPos.y * 0.7 + aRandom * 6.28),
-                    sin(uTime * 1.5 + aTargetPos.z * 0.7 + aRandom * 6.28)
-                ) * 0.14;
+                vec3 sway = vec3(
+                    sin(uTime * 1.1 + aTargetPos.y * 0.4 + aRandom * 6.28),
+                    cos(uTime * 0.9 + aTargetPos.x * 0.4 + aRandom * 6.28) * 0.4,
+                    sin(uTime * 1.1 + aTargetPos.z * 0.4 + aRandom * 6.28)
+                ) * 0.09;
 
-                vec3 finalPos = mix(position, aTargetPos + shimmer, t);
+                vec3 finalPos = mix(position, aTargetPos + sway, t);
                 vec4 mvPosition = modelViewMatrix * vec4(finalPos, 1.0);
-                gl_PointSize = (42.0 * (0.7 + aRandom * 0.9) * uPixelRatio) / max(-mvPosition.z, 1.0);
+                gl_PointSize = (34.0 * (0.7 + aRandom * 0.85) * uPixelRatio) / max(-mvPosition.z, 1.0);
                 gl_Position = projectionMatrix * mvPosition;
 
                 vColor = aColor;
@@ -145,14 +157,15 @@ function createFoliage() {
             void main() {
                 float d = distance(gl_PointCoord, vec2(0.5));
                 if (d > 0.5) discard;
-                float alpha = smoothstep(0.5, 0.08, d) * mix(0.45, 0.9, vMix);
-                vec3 finalColor = mix(vColor * 0.55, vColor * 1.45, vMix);
+                float alpha = smoothstep(0.5, 0.1, d) * mix(0.5, 0.92, vMix);
+                float shade = 1.0 - d * 0.55;
+                vec3 finalColor = mix(vColor * 0.65, vColor * 1.15 * shade, vMix);
                 gl_FragColor = vec4(finalColor, alpha);
             }
         `,
         transparent: true,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        blending: THREE.NormalBlending,
     });
 
     const points = new THREE.Points(geometry, foliageMat);
@@ -160,10 +173,10 @@ function createFoliage() {
     mainGroup.add(points);
 }
 
-/* ---------- 2. Đèn nháy đa sắc (Twinkling Fairy Lights) ---------- */
+/* ---------- 2. Đèn nháy đa sắc dịu mắt (Fairy Lights) ---------- */
 
 function createFairyLights() {
-    const count = CONFIG.particles.fairyCount || 300;
+    const count = CONFIG.particles.fairyCount || 240;
     const h = CONFIG.particles.treeHeight;
     const rBase = CONFIG.particles.treeRadius;
 
@@ -176,16 +189,16 @@ function createFairyLights() {
     const palette = CONFIG.colors.fairyLights.map((hex) => new THREE.Color(hex));
 
     for (let i = 0; i < count; i++) {
-        // Vị trí bung tinh vân
-        positions[i * 3] = (Math.random() - 0.5) * 56;
-        positions[i * 3 + 1] = (Math.random() - 0.5) * 56;
-        positions[i * 3 + 2] = (Math.random() - 0.5) * 56;
+        positions[i * 3] = (Math.random() - 0.5) * 52;
+        positions[i * 3 + 1] = (Math.random() - 0.5) * 52;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 52;
 
-        // Quấn quanh mặt ngoài tán cây
-        const y = Math.random() * h - h / 2;
-        const normalizedY = (y + h / 2) / h;
-        const radius = Math.max(rBase * (1 - normalizedY), 0.4) + 0.35;
+        const t = Math.pow(Math.random(), 0.8);
+        const y = t * h - h / 2;
+        const tierWave = 1.0 - ((t * 8.0) % 1.0);
         const theta = Math.random() * Math.PI * 2;
+        const lobe = 1.0 + 0.11 * Math.sin(theta * 6.0 + Math.floor(t * 8.0) * 1.3);
+        const radius = Math.max(rBase * (1.0 - t) * (0.68 + 0.34 * tierWave) * lobe, 0.35) + 0.25;
 
         targetPositions[i * 3] = radius * Math.cos(theta);
         targetPositions[i * 3 + 1] = y;
@@ -197,7 +210,7 @@ function createFairyLights() {
         colors[i * 3 + 2] = c.b;
 
         phases[i] = Math.random() * 100;
-        speeds[i] = 2.0 + Math.random() * 3.0;
+        speeds[i] = 1.4 + Math.random() * 2.0;
     }
 
     const geometry = new THREE.BufferGeometry();
@@ -234,7 +247,7 @@ function createFairyLights() {
                 vec3 finalPos = mix(position, aTargetPos, t);
                 vec4 mvPosition = modelViewMatrix * vec4(finalPos, 1.0);
                 float twinkle = 0.5 + 0.5 * sin(uTime * aSpeed + aPhase);
-                gl_PointSize = ((65.0 + 35.0 * twinkle) * uPixelRatio) / max(-mvPosition.z, 1.0);
+                gl_PointSize = ((28.0 + 14.0 * twinkle) * uPixelRatio) / max(-mvPosition.z, 1.0);
                 gl_Position = projectionMatrix * mvPosition;
 
                 vColor = aColor;
@@ -251,12 +264,12 @@ function createFairyLights() {
                 float d = distance(gl_PointCoord, vec2(0.5));
                 if (d > 0.5) discard;
 
-                float core = smoothstep(0.24, 0.0, d);
-                float halo = smoothstep(0.5, 0.08, d) * 0.7;
-                float intensity = mix(0.35, 1.35 + vTwinkle * 1.4, vMix);
-                vec3 col = vColor * intensity + vec3(1.0) * core * (0.4 + 0.6 * vTwinkle);
+                float core = smoothstep(0.22, 0.0, d);
+                float halo = smoothstep(0.5, 0.1, d) * 0.55;
+                float intensity = mix(0.3, 0.9 + vTwinkle * 0.85, vMix);
+                vec3 col = vColor * intensity + vec3(1.0) * core * (0.25 + 0.35 * vTwinkle);
 
-                gl_FragColor = vec4(col, (core + halo) * mix(0.4, 1.0, vMix));
+                gl_FragColor = vec4(col, (core + halo) * mix(0.35, 0.9, vMix));
             }
         `,
         transparent: true,
@@ -272,7 +285,7 @@ function createFairyLights() {
 /* ---------- 3. Bầu trời sao sâu thẳm (Cosmic Starfield) ---------- */
 
 function createStarfield() {
-    const count = CONFIG.particles.starCount || 3000;
+    const count = CONFIG.particles.starCount || 2000;
     const positions = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
     const sizes = new Float32Array(count);
@@ -298,7 +311,7 @@ function createStarfield() {
         colors[i * 3 + 1] = c.g;
         colors[i * 3 + 2] = c.b;
 
-        sizes[i] = 0.6 + Math.random() * 1.8;
+        sizes[i] = 0.5 + Math.random() * 1.4;
         phases[i] = Math.random() * Math.PI * 2;
     }
 
@@ -324,10 +337,10 @@ function createStarfield() {
 
             void main() {
                 vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-                gl_PointSize = (aSize * 90.0 * uPixelRatio) / max(-mvPosition.z, 1.0);
+                gl_PointSize = (aSize * 48.0 * uPixelRatio) / max(-mvPosition.z, 1.0);
                 gl_Position = projectionMatrix * mvPosition;
                 vColor = aColor;
-                vAlpha = 0.45 + 0.55 * sin(uTime * 1.1 + aPhase);
+                vAlpha = 0.25 + 0.45 * sin(uTime * 0.9 + aPhase);
             }
         `,
         fragmentShader: /* glsl */ `
@@ -351,23 +364,23 @@ function createStarfield() {
     scene.add(stars);
 }
 
-/* ---------- 4. Hạt lấp lánh bay lơ lửng (Sparkles) ---------- */
+/* ---------- 4. Hạt lấp lánh nhẹ nhàng, bình thường (Sparkles) ---------- */
 
 function createSparkles() {
-    const count = CONFIG.particles.sparkleCount || 400;
+    const count = CONFIG.particles.sparkleCount || 180;
     const positions = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
     const phases = new Float32Array(count);
 
     const silver = new THREE.Color(0xeceff1);
-    const gold = new THREE.Color(0xffd700);
+    const warmWhite = new THREE.Color(0xfff1c9);
 
     for (let i = 0; i < count; i++) {
-        positions[i * 3] = (Math.random() - 0.5) * 46;
-        positions[i * 3 + 1] = (Math.random() - 0.5) * 42;
-        positions[i * 3 + 2] = (Math.random() - 0.5) * 46;
+        positions[i * 3] = (Math.random() - 0.5) * 44;
+        positions[i * 3 + 1] = (Math.random() - 0.5) * 40;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 44;
 
-        const c = Math.random() > 0.35 ? silver : gold;
+        const c = Math.random() > 0.35 ? silver : warmWhite;
         colors[i * 3] = c.r;
         colors[i * 3 + 1] = c.g;
         colors[i * 3 + 2] = c.b;
@@ -395,16 +408,16 @@ function createSparkles() {
 
             void main() {
                 vec3 drift = vec3(
-                    sin(uTime * 0.4 + aPhase) * 0.6,
-                    cos(uTime * 0.55 + aPhase * 1.3) * 0.8,
-                    sin(uTime * 0.35 + aPhase * 0.7) * 0.6
+                    sin(uTime * 0.25 + aPhase) * 0.35,
+                    cos(uTime * 0.32 + aPhase * 1.3) * 0.45,
+                    sin(uTime * 0.22 + aPhase * 0.7) * 0.35
                 );
                 vec4 mvPosition = modelViewMatrix * vec4(position + drift, 1.0);
-                float pulse = 0.5 + 0.5 * sin(uTime * 2.2 + aPhase * 2.0);
-                gl_PointSize = ((38.0 + 28.0 * pulse) * uPixelRatio) / max(-mvPosition.z, 1.0);
+                float pulse = 0.5 + 0.5 * sin(uTime * 1.2 + aPhase * 2.0);
+                gl_PointSize = ((14.0 + 10.0 * pulse) * uPixelRatio) / max(-mvPosition.z, 1.0);
                 gl_Position = projectionMatrix * mvPosition;
                 vColor = aColor;
-                vAlpha = 0.25 + 0.55 * pulse;
+                vAlpha = 0.15 + 0.32 * pulse;
             }
         `,
         fragmentShader: /* glsl */ `
@@ -414,8 +427,8 @@ function createSparkles() {
             void main() {
                 float d = distance(gl_PointCoord, vec2(0.5));
                 if (d > 0.5) discard;
-                float a = smoothstep(0.5, 0.0, d) * vAlpha;
-                gl_FragColor = vec4(vColor * 1.2, a);
+                float a = smoothstep(0.5, 0.05, d) * vAlpha;
+                gl_FragColor = vec4(vColor * 0.95, a);
             }
         `,
         transparent: true,

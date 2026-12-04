@@ -28,33 +28,33 @@ export const CONFIG = {
      */
     quality: {
         high: {
-            count: 1400,
-            dustCount: 1600,
-            snowCount: 1000,
-            foliageCount: 15000,
-            fairyCount: 400,
-            starCount: 5000,
-            sparkleCount: 600,
-            pixelRatio: 2,
-        },
-        medium: {
             count: 900,
-            dustCount: 1000,
-            snowCount: 600,
-            foliageCount: 9000,
-            fairyCount: 260,
-            starCount: 3000,
-            sparkleCount: 350,
+            dustCount: 550,
+            snowCount: 500,
+            foliageCount: 9500,
+            fairyCount: 280,
+            starCount: 2200,
+            sparkleCount: 220,
             pixelRatio: 1.5,
         },
-        low: {
+        medium: {
             count: 600,
-            dustCount: 600,
-            snowCount: 400,
-            foliageCount: 5000,
-            fairyCount: 150,
-            starCount: 1500,
-            sparkleCount: 200,
+            dustCount: 380,
+            snowCount: 350,
+            foliageCount: 6000,
+            fairyCount: 180,
+            starCount: 1400,
+            sparkleCount: 150,
+            pixelRatio: 1.25,
+        },
+        low: {
+            count: 400,
+            dustCount: 240,
+            snowCount: 240,
+            foliageCount: 3500,
+            fairyCount: 120,
+            starCount: 900,
+            sparkleCount: 100,
             pixelRatio: 1,
         },
     },
@@ -110,7 +110,8 @@ export const STATE = {
     focusTarget: null,
     hand: { detected: false, x: 0, y: 0 },
     rotation: { x: 0, y: 0 },
-    userControllingCamera: false,  // 鼠标拖拽期间暂停自转
+    targetRotation: { x: 0, y: 0 },
+    userControllingCamera: false,  // Tạm dừng tự xoay khi người dùng kéo chuột/vuốt
 };
 
 /**

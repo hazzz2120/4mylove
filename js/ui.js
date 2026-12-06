@@ -200,6 +200,7 @@ export function setDebug(text) {
 export function hideLoader() {
     const loader = document.getElementById('loader');
     if (!loader) return;
+    loader.style.pointerEvents = 'none';
     loader.style.opacity = '0';
     setTimeout(() => loader.remove(), 650);
 }

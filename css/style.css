@@ -9,8 +9,10 @@ body {
     overscroll-behavior: none;
     background: radial-gradient(circle at center, #08151d 0%, #050d1a 55%, #02050b 100%);
     background-color: #030811;
+    color: #fceea7;
     font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
     -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
 }
@@ -160,12 +162,16 @@ h1 {
 
 .photo-nav-btn,
 .photo-nav-close {
+    -webkit-appearance: none;
     appearance: none;
+    margin: 0;
+    box-sizing: border-box;
     border: 1px solid transparent;
     background: transparent;
     color: #f3dc92;
     font-family: inherit;
     cursor: pointer;
+    touch-action: manipulation;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -218,6 +224,7 @@ h1 {
 .control-dock {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 4px;
     padding: 6px 8px;
     border-radius: 999px;
@@ -233,7 +240,10 @@ h1 {
 
 .dock-btn {
     position: relative;
+    -webkit-appearance: none;
     appearance: none;
+    margin: 0;
+    box-sizing: border-box;
     border: 1px solid transparent;
     background: transparent;
     color: rgba(235, 212, 145, 0.85);
@@ -245,6 +255,7 @@ h1 {
     min-height: 40px;
     border-radius: 999px;
     cursor: pointer;
+    touch-action: manipulation;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -368,6 +379,10 @@ h1 {
 
 /* Nút chuẩn cho hộp thoại hướng dẫn */
 .upload-btn {
+    -webkit-appearance: none;
+    appearance: none;
+    margin: 0;
+    box-sizing: border-box;
     background: rgba(212, 175, 55, 0.14);
     border: 1px solid rgba(212, 175, 55, 0.5);
     border-radius: 999px;
@@ -375,6 +390,7 @@ h1 {
     padding: 12px 28px;
     min-height: 44px;
     cursor: pointer;
+    touch-action: manipulation;
     text-transform: uppercase;
     letter-spacing: 2px;
     font-family: inherit;
@@ -406,10 +422,15 @@ h1 {
     right: max(14px, env(safe-area-inset-right, 0px));
     bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 12px));
     z-index: 30;
+    -webkit-appearance: none;
     appearance: none;
+    margin: 0;
+    box-sizing: border-box;
     border: 1px solid rgba(212, 175, 55, 0.38);
     border-radius: 999px;
-    background: rgba(8, 15, 28, 0.65);
+    background: rgba(8, 15, 28, 0.72);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     color: #f3dc92;
     font-family: inherit;
     font-size: 12px;
@@ -420,6 +441,7 @@ h1 {
     align-items: center;
     gap: 6px;
     cursor: pointer;
+    touch-action: manipulation;
     opacity: 0;
     pointer-events: none;
     visibility: hidden;
@@ -490,6 +512,10 @@ h1 {
     right: 5px;
     width: 26px;
     height: 26px;
+    -webkit-appearance: none;
+    appearance: none;
+    margin: 0;
+    box-sizing: border-box;
     border-radius: 50%;
     border: 1px solid rgba(252, 238, 167, 0.35);
     background: rgba(5, 10, 20, 0.72);
@@ -500,6 +526,7 @@ h1 {
     align-items: center;
     justify-content: center;
     cursor: pointer;
+    touch-action: manipulation;
     pointer-events: auto;
     padding: 0;
 }
@@ -645,16 +672,54 @@ h1 {
     }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 380px) {
+    #ui-layer {
+        padding-left: max(10px, env(safe-area-inset-left, 0px));
+        padding-right: max(10px, env(safe-area-inset-right, 0px));
+    }
+
     .dock-btn {
-        min-width: 44px;
-        padding: 6px 5px;
+        min-width: 46px;
+        padding: 6px 6px;
+        font-size: 10px;
+    }
+
+    .dock-icon-btn {
+        min-width: 36px;
+        padding: 6px;
+    }
+}
+
+@media (max-width: 340px) {
+    #ui-layer {
+        padding-left: max(8px, env(safe-area-inset-left, 0px));
+        padding-right: max(8px, env(safe-area-inset-right, 0px));
+    }
+
+    .control-dock {
+        border-radius: 18px;
+        padding: 4px 5px;
+        gap: 1px;
+    }
+
+    .dock-divider {
+        margin: 0 1px;
+    }
+
+    .dock-btn {
+        min-width: 42px;
+        padding: 6px 4px;
+        border-radius: 12px;
         font-size: 9.5px;
     }
 
     .dock-icon-btn {
-        min-width: 34px;
+        min-width: 32px;
         padding: 5px;
+    }
+
+    .onboarding-card {
+        padding: 18px 14px;
     }
 }
 
@@ -669,20 +734,48 @@ h1 {
         font-size: 20px;
     }
 
+    #toast {
+        top: max(40px, calc(env(safe-area-inset-top, 0px) + 36px));
+    }
+
     .bottom-ui {
         gap: 6px;
+    }
+
+    #photo-nav {
+        padding: 3px 6px;
+        gap: 6px;
+    }
+
+    .photo-nav-btn {
+        width: 34px;
+        height: 34px;
+    }
+
+    .photo-nav-close {
+        height: 32px;
+        padding: 0 12px;
     }
 
     .control-dock {
         padding: 4px 6px;
         border-radius: 999px;
+        gap: 3px;
     }
 
     .dock-btn {
         flex-direction: row;
+        gap: 5px;
         min-height: 36px;
+        min-width: 0;
         padding: 6px 10px;
+        border-radius: 999px;
         font-size: 11px;
+    }
+
+    .dock-btn svg {
+        width: 16px;
+        height: 16px;
     }
 
     .dock-icon-btn {
@@ -690,10 +783,19 @@ h1 {
         padding: 6px;
     }
 
+    #camera-btn.is-active::after {
+        top: 5px;
+        right: 6px;
+    }
+
+    #ui-restore-btn {
+        bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+    }
+
     #webcam-wrapper {
         width: 116px;
         height: 87px;
-        top: 10px;
+        top: max(10px, env(safe-area-inset-top, 0px));
         left: max(10px, env(safe-area-inset-left, 0px));
         right: auto;
         bottom: auto;
@@ -730,6 +832,7 @@ h1 {
 .onboarding-card {
     max-width: 440px;
     width: 100%;
+    max-height: calc(100vh - 32px);
     max-height: calc(100dvh - 32px);
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;

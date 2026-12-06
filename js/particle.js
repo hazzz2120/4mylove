@@ -276,6 +276,17 @@ export class Particle {
             frame.kScale
         );
 
+        if (this.type === 'PHOTO' && this.mesh.userData.photoMat) {
+            const mat = this.mesh.userData.photoMat;
+            const targetBrightness = isFocused ? 0.9 : 0.8;
+            const currentBrightness = mat.userData.brightness ?? 0.8;
+            if (Math.abs(currentBrightness - targetBrightness) > 0.001) {
+                const nextBrightness = THREE.MathUtils.lerp(currentBrightness, targetBrightness, frame.kScale);
+                mat.userData.brightness = nextBrightness;
+                mat.color.setRGB(nextBrightness, nextBrightness, nextBrightness, THREE.LinearSRGBColorSpace);
+            }
+        }
+
         if (this.instanced) {
             this.mesh.updateMatrix();
             this.instanced.mesh.setMatrixAt(this.instanced.index, this.mesh.matrix);

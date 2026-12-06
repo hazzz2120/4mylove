@@ -211,8 +211,10 @@ export function addPhotoToScene(texture) {
     // 按原图比例缩放，长边固定 1.2，避免照片被拉变形
     let width = 1.2;
     let height = 1.2;
-    if (texture.image) {
-        const aspect = texture.image.width / texture.image.height;
+    const imgW = texture.image?.naturalWidth || texture.image?.width || 0;
+    const imgH = texture.image?.naturalHeight || texture.image?.height || 0;
+    if (imgW > 0 && imgH > 0) {
+        const aspect = imgW / imgH;
         if (aspect > 1) height = width / aspect;
         else width = height * aspect;
     }
@@ -228,11 +230,12 @@ export function addPhotoToScene(texture) {
     const photoGeo = new THREE.PlaneGeometry(width, height);
     const photoMat = new THREE.MeshBasicMaterial({
         map: texture,
-        color: new THREE.Color().setRGB(0.9, 0.9, 0.9, THREE.LinearSRGBColorSpace),
+        color: new THREE.Color().setRGB(0.8, 0.8, 0.8, THREE.LinearSRGBColorSpace),
         side: THREE.FrontSide,
         fog: false,
         toneMapped: false,
     });
+    photoMat.userData.brightness = 0.8;
 
     const frontPhoto = new THREE.Mesh(photoGeo, photoMat);
     frontPhoto.position.z = 0.025;
@@ -244,6 +247,7 @@ export function addPhotoToScene(texture) {
     const group = new THREE.Group();
     group.add(frame, frontPhoto, backPhoto);
     group.scale.setScalar(0.8);
+    group.userData.photoMat = photoMat;
     group.userData.frameSize = {
         width: 1.38 * scaleX,
         height: 1.62 * scaleY,

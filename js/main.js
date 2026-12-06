@@ -171,6 +171,7 @@ function setupCanvasTap() {
         activePointers.clear();
         downInfo = null;
         multiTouch = false;
+        STATE.userControllingCamera = false;
     };
 
     window.addEventListener('blur', resetPointers);
@@ -243,6 +244,7 @@ function handleCanvasTap(clientX, clientY) {
 function setupVisibilityPause() {
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
+            STATE.userControllingCamera = false;
             cancelAnimationFrame(animRafId);
             animRafId = 0;
         } else {

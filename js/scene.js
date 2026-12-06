@@ -46,8 +46,8 @@ export function getEffectivePixelRatio() {
 function getIdealCameraZ(aspect) {
     const baseZ = CONFIG.camera.z;
     if (aspect >= 0.85) return baseZ;
-    // Màn hình dọc (điện thoại): kéo camera ra vừa đủ để cả cây thông nổi bật và cân đối
-    return THREE.MathUtils.clamp(baseZ * (0.72 / Math.max(aspect, 0.44)), baseZ, 60);
+    // Màn hình dọc (điện thoại): kéo camera ra vừa đủ để cả cây thông và ảnh nổi bật, không bị cắt mép
+    return THREE.MathUtils.clamp(baseZ * (0.78 / Math.max(aspect, 0.42)), baseZ, 64);
 }
 
 function applyRendererResolution(width, height, force = false) {
@@ -90,15 +90,15 @@ export function lowerRenderResolution(minCap = 0.75) {
     const nextCap = Math.max(minCap, Number((effectivePr - 0.15).toFixed(2)));
     if (nextCap >= effectivePr - 0.01) return false;
     pixelRatioCap = nextCap;
-    applyRendererResolution(window.innerWidth, Math.max(window.innerHeight, 1), true);
+    applyRendererResolution(Math.max(window.innerWidth, 1), Math.max(window.innerHeight, 1), true);
     return true;
 }
 
 export function initScene() {
     const container = document.getElementById('canvas-container');
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    const aspect = width / Math.max(height, 1);
+    const width = Math.max(window.innerWidth, 1);
+    const height = Math.max(window.innerHeight, 1);
+    const aspect = width / height;
 
     pixelRatioCap = CONFIG.render.pixelRatio || 1;
     wasPortrait = aspect < 0.85;
@@ -131,6 +131,7 @@ export function initScene() {
     applyRendererResolution(width, height, true);
 
     window.addEventListener('resize', scheduleResize, { passive: true });
+    window.addEventListener('orientationchange', scheduleResize, { passive: true });
 }
 
 function setupEnvironment() {
@@ -226,7 +227,7 @@ function setupPostProcessing(width, height) {
         new THREE.Vector2(Math.max(2, Math.floor(width * scale)), Math.max(2, Math.floor(height * scale))),
         0.62,
         0.45,
-        0.7
+        0.85
     );
 
     composer = new EffectComposer(renderer);
@@ -239,7 +240,7 @@ export function updateBloom(dt, mode) {
     if (!bloomPass) return;
     const isFocus = mode === 'FOCUS';
     const targetStrength = isFocus ? 0.15 : 0.62;
-    const targetThreshold = isFocus ? 0.98 : 0.7;
+    const targetThreshold = isFocus ? 0.98 : 0.85;
     const k = damp(6.0, dt);
     bloomPass.strength = THREE.MathUtils.lerp(bloomPass.strength, targetStrength, k);
     bloomPass.threshold = THREE.MathUtils.lerp(bloomPass.threshold, targetThreshold, k);
@@ -256,7 +257,7 @@ function scheduleResize() {
 }
 
 function onResize() {
-    const width = window.innerWidth;
+    const width = Math.max(window.innerWidth, 1);
     const height = Math.max(window.innerHeight, 1);
     const aspect = width / height;
 

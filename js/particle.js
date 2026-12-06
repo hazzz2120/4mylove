@@ -54,19 +54,15 @@ function getFocusSafeBand(focusTargetMesh) {
 
     if (!uiHidden) {
         const h1 = document.querySelector('h1');
-        const nav = document.getElementById('photo-nav');
-        const dock = document.querySelector('.control-dock');
+        const bottomEl = document.getElementById('help-btn') || document.querySelector('.bottom-ui');
         const h1Rect = h1?.getBoundingClientRect();
-        const navRect = nav && !nav.hidden ? nav.getBoundingClientRect() : null;
-        const dockRect = dock?.getBoundingClientRect();
+        const bottomRect = bottomEl?.getBoundingClientRect();
 
         if (h1Rect && h1Rect.height > 0) {
             topLimit = h1Rect.bottom;
         }
-        if (navRect && navRect.height > 0) {
-            bottomLimit = navRect.top;
-        } else if (dockRect && dockRect.height > 0) {
-            bottomLimit = dockRect.top;
+        if (bottomRect && bottomRect.height > 0) {
+            bottomLimit = bottomRect.top;
         }
     }
 

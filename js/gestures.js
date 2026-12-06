@@ -16,9 +16,9 @@ const MODEL_PATH =
     'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
 const MODE_LABEL = {
-    TREE: 'Nắm tay · Tụ thành cây',
-    SCATTER: 'Xòe tay · Bung tinh vân',
-    FOCUS: 'Chụm ngón · Xem ảnh',
+    TREE: '✊ Nắm tay · Cây thông',
+    SCATTER: '🖐️ Xòe tay · Tinh vân',
+    FOCUS: '🤏 Chụm ngón · Xem ảnh',
 };
 
 const ERROR_LIMIT = 30;
@@ -108,30 +108,16 @@ export async function startGestures({ silent = false } = {}) {
 
     if (!navigator.mediaDevices?.getUserMedia) {
         hideWebcamUI('Trình duyệt không hỗ trợ camera');
-        emitState('error', 'Trình duyệt không hỗ trợ camera');
+        emitState('error', 'Trình duyệt không hỗ trợ camera · Kéo/vuốt để xoay và chạm ảnh');
         return false;
     }
 
     const session = ++gestureSessionId;
     loading = true;
-    if (!silent) setWebcamVisible(true);
-    setStatus('Đang tải mô hình cử chỉ…');
-    emitState('loading', 'Đang tải mô hình cử chỉ…');
+    setStatus('Đang mở camera…');
+    emitState('loading', 'Đang mở camera…');
 
-    try {
-        await ensureLandmarker();
-    } catch (err) {
-        if (session !== gestureSessionId) return false;
-        console.warn('[tree] Không tải được mô hình cử chỉ, chuyển sang điều khiển chạm/chuột', err);
-        loading = false;
-        hideWebcamUI('Không tải được AI');
-        emitState('error', 'Không tải được AI · Vẫn dùng chạm/chuột bình thường');
-        return false;
-    }
-
-    // Người dùng có thể đã bấm hủy hoặc bật lại trong lúc đang tải model
-    if (session !== gestureSessionId) return false;
-
+    // Gọi getUserMedia ngay lập tức trong user gesture (bấm "Bắt Đầu") để iOS Safari / Android Chrome cho phép camera & video.play()
     const touch = isTouchDevice();
     const constraints = {
         video: touch
@@ -148,7 +134,7 @@ export async function startGestures({ silent = false } = {}) {
         console.warn('[tree] Không thể truy cập camera', err);
         loading = false;
         hideWebcamUI('Không có quyền camera');
-        emitState('error', 'Không thể mở camera · Kéo/vuốt để xoay');
+        emitState('error', 'Không thể mở camera · Kéo/vuốt để xoay và chạm ảnh');
         return false;
     }
 
@@ -163,6 +149,9 @@ export async function startGestures({ silent = false } = {}) {
         track.addEventListener('ended', handleExternalTrackEnded);
     }
 
+    if (!silent) setWebcamVisible(true);
+    setStatus('Đang tải mô hình cử chỉ…');
+
     video.srcObject = mediaStream;
     try {
         await video.play();
@@ -172,6 +161,35 @@ export async function startGestures({ silent = false } = {}) {
 
     if (session !== gestureSessionId) {
         releaseStream();
+        if (video) {
+            video.pause();
+            video.srcObject = null;
+        }
+        return false;
+    }
+
+    try {
+        await ensureLandmarker();
+    } catch (err) {
+        if (session !== gestureSessionId) return false;
+        console.warn('[tree] Không tải được mô hình cử chỉ, chuyển sang điều khiển chạm/chuột', err);
+        releaseStream();
+        if (video) {
+            video.pause();
+            video.srcObject = null;
+        }
+        loading = false;
+        hideWebcamUI('Không tải được AI');
+        emitState('error', 'Không tải được AI · Kéo/vuốt để xoay và chạm ảnh');
+        return false;
+    }
+
+    if (session !== gestureSessionId) {
+        releaseStream();
+        if (video) {
+            video.pause();
+            video.srcObject = null;
+        }
         return false;
     }
 

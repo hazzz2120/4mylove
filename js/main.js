@@ -1,9 +1,9 @@
 /**
- * Điểm vào ứng dụng: dựng cảnh 3D, tương tác chạm/click mở ảnh, vòng lặp render tiết kiệm pin
- * và khởi chạy nhận diện cử chỉ thông minh theo thiết bị.
+ * Điểm vào ứng dụng: dựng cảnh 3D, điều khiển bằng cử chỉ tay (và dự phòng chạm/chuột),
+ * vòng lặp render tiết kiệm pin với theo dõi FPS thích ứng.
  */
 import * as THREE from 'three';
-import { CONFIG, STATE, applyQuality, isTouchDevice, setMode } from './config.js';
+import { CONFIG, STATE, applyQuality, setMode } from './config.js';
 import {
     initScene,
     camera,
@@ -24,16 +24,15 @@ import {
     getPhotoGroup,
     findPhotoRoot,
     pickRandomPhoto,
-    pickAdjacentPhoto,
 } from './photos.js';
 import { updateParticles } from './particle.js';
 import {
     startGestures,
-    stopGestures,
-    toggleGestures,
+    isGesturesActive,
+    isGesturesLoading,
     onGestureStateChange,
 } from './gestures.js';
-import { initUI, closeFocus, hideLoader, updateCameraButton, showToast } from './ui.js';
+import { initUI, closeFocus, hideLoader, showToast } from './ui.js';
 import { initDemo, isDemoMode, updateDemo } from './demo.js';
 import { damp } from './utils.js';
 
@@ -41,8 +40,8 @@ const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2();
 
 let animRafId = 0;
-let autoGestureBoot = false;
 let initialPhotosLoaded = false;
+let cameraErrorToastShown = false;
 
 // Theo dõi hiệu năng thích ứng để giữ khung hình mượt trên máy yếu
 const perfMonitor = {
@@ -69,27 +68,26 @@ function boot() {
     initPhotos();
 
     initUI({
-        onOpenPhoto: openPhoto,
-        onNextPhoto: () => stepPhoto(1),
-        onPrevPhoto: () => stepPhoto(-1),
-        onToggleCamera: handleToggleCamera,
-        onStopCamera: () => stopGestures(),
+        onOnboardingClose: ensureGesturesStarted,
     });
 
     setupCanvasTap();
     setupVisibilityPause();
 
-    onGestureStateChange(({ status, active, loading, message }) => {
-        updateCameraButton({ active, loading });
-        if (autoGestureBoot && status === 'error') {
-            autoGestureBoot = false;
+    onGestureStateChange(({ status, message }) => {
+        if (status === 'active') {
+            cameraErrorToastShown = false;
             return;
         }
-        if (status === 'active' || status === 'error') {
-            autoGestureBoot = false;
+        if (status === 'error') {
+            if (!cameraErrorToastShown && message) {
+                cameraErrorToastShown = true;
+                showToast(message, 3600);
+            }
+            return;
         }
-        if (message && (status === 'error' || status === 'idle')) {
-            showToast(message);
+        if (status === 'idle' && message) {
+            showToast(message, 3000);
         }
     });
 
@@ -99,41 +97,18 @@ function boot() {
     loadInitialPhotos().finally(() => {
         initialPhotosLoaded = true;
     });
-
-    if (isDemoMode()) return;
-
-    // Trên điện thoại: ưu tiên 60 FPS mượt mà và thao tác chạm ngay lập tức;
-    // người dùng có thể bấm nút "Cử chỉ" bất cứ lúc nào để bật camera trước.
-    if (!isTouchDevice()) {
-        autoGestureBoot = true;
-        startGestures({ silent: true }).then((ok) => {
-            if (ok) return;
-            console.info('[tree] Cử chỉ không khả dụng, dùng chuột/vuốt để xoay, cuộn để thu phóng, T / S để đổi hiệu ứng');
-        });
-    }
 }
 
-function openPhoto() {
-    const target = pickRandomPhoto(STATE.focusTarget);
-    if (!target) {
-        showToast('Đang tải ảnh kỷ niệm…');
-        return;
-    }
-    setMode('FOCUS', target);
+/**
+ * Kích hoạt camera cử chỉ ngay trong sự kiện bấm "Bắt Đầu" / đóng hướng dẫn
+ * để trình duyệt di động (iOS Safari, Android Chrome) nhận đúng user gesture.
+ */
+function ensureGesturesStarted() {
+    if (isDemoMode() || isGesturesActive() || isGesturesLoading()) return;
+    startGestures();
 }
 
-function stepPhoto(delta) {
-    const target = pickAdjacentPhoto(STATE.focusTarget, delta);
-    if (!target) return;
-    setMode('FOCUS', target);
-}
-
-function handleToggleCamera() {
-    autoGestureBoot = false;
-    toggleGestures();
-}
-
-/** Chạm / click trực tiếp vào bức ảnh trên cây để phóng to, chạm vùng trống để đóng, vuốt ngang để đổi ảnh. */
+/** Dự phòng khi không có camera: chạm / click trực tiếp vào ảnh trên cây để phóng to, chạm vùng trống để đóng. */
 function setupCanvasTap() {
     const dom = renderer.domElement;
     const activePointers = new Set();
@@ -193,18 +168,6 @@ function setupCanvasTap() {
         const dist = Math.hypot(dx, dy);
         const elapsed = performance.now() - info.time;
         const tapSlop = info.pointerType === 'touch' ? 16 : 10;
-
-        // Vuốt ngang nhanh bằng ngón tay khi đang xem ảnh để chuyển ảnh trước/sau
-        if (
-            STATE.mode === 'FOCUS' &&
-            info.pointerType === 'touch' &&
-            elapsed <= 450 &&
-            Math.abs(dx) >= 48 &&
-            Math.abs(dx) > Math.abs(dy) * 1.5
-        ) {
-            stepPhoto(dx < 0 ? 1 : -1);
-            return;
-        }
 
         if (dist > tapSlop || elapsed > 380) return;
         if (e.target !== dom) return;

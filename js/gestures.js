@@ -1,13 +1,14 @@
 /**
  * Nhận diện cử chỉ tay bằng MediaPipe.
  *
- * Thiết kế theo hướng bổ trợ: nếu không có camera, người dùng từ chối quyền,
- * hoặc CDN lỗi, cảnh 3D vẫn chạy mượt với thao tác kéo/vuốt và phím tắt.
+ * Thiết kế theo hướng bổ trợ & tối ưu di động:
+ * - Chỉ tải MediaPipe khi bật tính năng cử chỉ (tránh tốn băng thông & GPU trên điện thoại).
+ * - Có thể bật/tắt camera bất kỳ lúc nào; khi tắt sẽ dừng hẳn MediaStream và vòng lặp rAF.
+ * - Tự động dùng camera trước (facingMode: 'user') và độ phân giải gọn nhẹ trên điện thoại.
  */
 import * as THREE from 'three';
-import { FilesetResolver, HandLandmarker, DrawingUtils } from '@mediapipe/tasks-vision';
-import { CONFIG, STATE } from './config.js';
-import { particleSystem } from './particle.js';
+import { CONFIG, STATE, isTouchDevice, setMode } from './config.js';
+import { pickRandomPhoto } from './photos.js';
 import { setStatus, setDebug } from './ui.js';
 
 const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm';
@@ -21,66 +22,272 @@ const MODE_LABEL = {
 };
 
 const ERROR_LIMIT = 30;
-const DETECT_INTERVAL_MS = 42; // ~24 FPS nhận diện tay để giữ khung hình 3D 60 FPS mượt mà
 
+let visionModule = null;
 let handLandmarker = null;
+let landmarkerPromise = null;
 let video = null;
 let overlayCanvas = null;
+let overlayCtx = null;
+let drawingUtils = null;
+let mediaStream = null;
+let rafId = 0;
+
+let active = false;
+let loading = false;
+let gestureSessionId = 0;
 let lastVideoTime = -1;
 let lastDetectTime = 0;
 let consecutiveErrors = 0;
 let prevHand = null;
 let smoothHand = { x: 0, y: 0 };
 
-/** @returns {Promise<boolean>} Khởi tạo nhận diện cử chỉ thành công hay không */
-export async function initGestures() {
+const stateListeners = new Set();
+
+export function onGestureStateChange(listener) {
+    stateListeners.add(listener);
+    return () => stateListeners.delete(listener);
+}
+
+function emitState(status, message = '') {
+    for (const fn of stateListeners) fn({ status, active, loading, message });
+}
+
+export function isGesturesActive() {
+    return active;
+}
+
+export function isGesturesLoading() {
+    return loading;
+}
+
+async function ensureLandmarker() {
+    if (handLandmarker) return handLandmarker;
+    if (landmarkerPromise) return landmarkerPromise;
+
+    landmarkerPromise = (async () => {
+        try {
+            if (!visionModule) {
+                visionModule = await import('@mediapipe/tasks-vision');
+            }
+            const { FilesetResolver, HandLandmarker } = visionModule;
+            const vision = await FilesetResolver.forVisionTasks(WASM_PATH);
+
+            try {
+                handLandmarker = await HandLandmarker.createFromOptions(vision, {
+                    baseOptions: { modelAssetPath: MODEL_PATH, delegate: 'GPU' },
+                    runningMode: 'VIDEO',
+                    numHands: 1,
+                });
+            } catch (gpuErr) {
+                console.warn('[tree] GPU delegate không khả dụng, chuyển sang CPU delegate', gpuErr);
+                handLandmarker = await HandLandmarker.createFromOptions(vision, {
+                    baseOptions: { modelAssetPath: MODEL_PATH, delegate: 'CPU' },
+                    runningMode: 'VIDEO',
+                    numHands: 1,
+                });
+            }
+
+            return handLandmarker;
+        } catch (err) {
+            landmarkerPromise = null;
+            throw err;
+        }
+    })();
+
+    return landmarkerPromise;
+}
+
+/** @returns {Promise<boolean>} Khởi tạo & bật nhận diện cử chỉ thành công hay không */
+export async function startGestures({ silent = false } = {}) {
+    if (active) return true;
+    if (loading) return false;
+
     video = document.getElementById('webcam');
     overlayCanvas = document.getElementById('webcam-overlay');
 
-    try {
-        const vision = await FilesetResolver.forVisionTasks(WASM_PATH);
-        handLandmarker = await HandLandmarker.createFromOptions(vision, {
-            baseOptions: { modelAssetPath: MODEL_PATH, delegate: 'GPU' },
-            runningMode: 'VIDEO',
-            numHands: 1,
-        });
-    } catch (err) {
-        console.warn('[tree] Không tải được mô hình cử chỉ, chuyển sang điều khiển chuột', err);
-        disableWebcamUI('Không tải được AI · Kéo hoặc vuốt để xoay');
-        return false;
-    }
-
     if (!navigator.mediaDevices?.getUserMedia) {
-        disableWebcamUI('Trình duyệt không hỗ trợ camera · Kéo hoặc vuốt để xoay');
+        hideWebcamUI('Trình duyệt không hỗ trợ camera');
+        emitState('error', 'Trình duyệt không hỗ trợ camera');
         return false;
     }
+
+    const session = ++gestureSessionId;
+    loading = true;
+    if (!silent) setWebcamVisible(true);
+    setStatus('Đang tải mô hình cử chỉ…');
+    emitState('loading', 'Đang tải mô hình cử chỉ…');
 
     try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-            video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
-        });
-        video.srcObject = stream;
-        video.addEventListener('loadeddata', predictWebcam, { once: true });
-        setStatus('Camera đã bật · Đưa tay lên để xoay cây');
-        return true;
+        await ensureLandmarker();
     } catch (err) {
-        console.warn('[tree] Không thể truy cập camera', err);
-        disableWebcamUI('Không có camera · Kéo hoặc vuốt để xoay');
+        if (session !== gestureSessionId) return false;
+        console.warn('[tree] Không tải được mô hình cử chỉ, chuyển sang điều khiển chạm/chuột', err);
+        loading = false;
+        hideWebcamUI('Không tải được AI');
+        emitState('error', 'Không tải được AI · Vẫn dùng chạm/chuột bình thường');
         return false;
+    }
+
+    // Người dùng có thể đã bấm hủy hoặc bật lại trong lúc đang tải model
+    if (session !== gestureSessionId) return false;
+
+    const touch = isTouchDevice();
+    const constraints = {
+        video: touch
+            ? { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 20, max: 24 } }
+            : { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+        audio: false,
+    };
+
+    let stream = null;
+    try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+    } catch (err) {
+        if (session !== gestureSessionId) return false;
+        console.warn('[tree] Không thể truy cập camera', err);
+        loading = false;
+        hideWebcamUI('Không có quyền camera');
+        emitState('error', 'Không thể mở camera · Kéo/vuốt để xoay');
+        return false;
+    }
+
+    if (session !== gestureSessionId) {
+        stopStreamTracks(stream);
+        return false;
+    }
+
+    releaseStream();
+    mediaStream = stream;
+    for (const track of mediaStream.getTracks()) {
+        track.addEventListener('ended', handleExternalTrackEnded);
+    }
+
+    video.srcObject = mediaStream;
+    try {
+        await video.play();
+    } catch {
+        // Một số trình duyệt tự play nhờ autoplay + muted
+    }
+
+    if (session !== gestureSessionId) {
+        releaseStream();
+        return false;
+    }
+
+    loading = false;
+    active = true;
+    lastVideoTime = -1;
+    lastDetectTime = 0;
+    consecutiveErrors = 0;
+    prevHand = null;
+
+    setWebcamVisible(true);
+    setStatus('Camera đã bật · Đưa tay lên');
+    emitState('active', 'Camera cử chỉ đã bật');
+
+    scheduleDetect();
+    return true;
+}
+
+export function stopGestures({ silent = false } = {}) {
+    if (!active && !loading && !mediaStream) return;
+
+    gestureSessionId += 1;
+    loading = false;
+    active = false;
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+
+    releaseStream();
+
+    if (video) {
+        video.pause();
+        video.srcObject = null;
+    }
+    if (overlayCtx && overlayCanvas) {
+        overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    }
+
+    STATE.hand.detected = false;
+    prevHand = null;
+    hideWebcamUI('');
+    setDebug('—');
+    emitState('idle', silent ? '' : 'Đã tắt camera cử chỉ');
+}
+
+export function toggleGestures() {
+    if (active || loading) {
+        stopGestures();
+        return Promise.resolve(false);
+    }
+    return startGestures();
+}
+
+/** Giữ tương thích với hàm khởi tạo cũ. */
+export const initGestures = startGestures;
+
+function handleExternalTrackEnded() {
+    if (!active && !loading) return;
+    stopGestures({ silent: true });
+    emitState('idle', 'Camera đã ngừng hoạt động');
+}
+
+function stopStreamTracks(stream) {
+    if (!stream) return;
+    for (const track of stream.getTracks()) {
+        track.removeEventListener('ended', handleExternalTrackEnded);
+        track.stop();
     }
 }
 
-function disableWebcamUI(message) {
-    const wrapper = document.getElementById('webcam-wrapper');
-    if (wrapper) wrapper.style.display = 'none';
-    setStatus(message);
+function releaseStream() {
+    if (!mediaStream) return;
+    stopStreamTracks(mediaStream);
+    mediaStream = null;
 }
+
+function setWebcamVisible(visible) {
+    const wrapper = document.getElementById('webcam-wrapper');
+    if (wrapper) wrapper.hidden = !visible;
+    document.body?.classList?.toggle('camera-active', visible);
+}
+
+function hideWebcamUI(message) {
+    setWebcamVisible(false);
+    if (message) setStatus(message);
+}
+
+function scheduleDetect() {
+    cancelAnimationFrame(rafId);
+    if (!active) return;
+    rafId = requestAnimationFrame(predictWebcam);
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (!active) return;
+    if (document.hidden) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+    } else {
+        lastDetectTime = 0;
+        scheduleDetect();
+    }
+});
 
 function predictWebcam() {
-    requestAnimationFrame(predictWebcam);
+    if (!active || document.hidden) return;
+    rafId = requestAnimationFrame(predictWebcam);
 
+    const intervalMs = isTouchDevice() ? 66 : 42;
     const now = performance.now();
-    if (!handLandmarker || video.currentTime === lastVideoTime || now - lastDetectTime < DETECT_INTERVAL_MS) {
+    if (
+        !handLandmarker ||
+        !video ||
+        video.readyState < 2 ||
+        video.currentTime === lastVideoTime ||
+        now - lastDetectTime < intervalMs
+    ) {
         return;
     }
     lastVideoTime = video.currentTime;
@@ -91,7 +298,7 @@ function predictWebcam() {
     } catch (err) {
         if (++consecutiveErrors === ERROR_LIMIT) {
             console.warn(`[tree] Nhận diện cử chỉ lỗi liên tiếp ${ERROR_LIMIT} khung hình`, err);
-            setStatus('Lỗi nhận diện cử chỉ · Kéo hoặc vuốt để xoay');
+            setStatus('Lỗi nhận diện · Dùng chạm/vuốt');
         }
         return;
     }
@@ -100,23 +307,30 @@ function predictWebcam() {
 }
 
 function drawHandDebug(landmarks) {
-    if (!overlayCanvas || !video?.videoWidth) return;
-    const ctx = overlayCanvas.getContext('2d');
-    if (!ctx) return;
+    if (!overlayCanvas || !video?.videoWidth || !visionModule) return;
+    if (!overlayCtx) {
+        overlayCtx = overlayCanvas.getContext('2d');
+        if (!overlayCtx) return;
+    }
 
     const showDebug = document.body.classList.contains('debug-visible');
     if (!showDebug || !landmarks?.length) {
-        ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+        if (overlayCanvas.width && overlayCanvas.height) {
+            overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+        }
         return;
     }
 
     if (overlayCanvas.width !== video.videoWidth || overlayCanvas.height !== video.videoHeight) {
         overlayCanvas.width = video.videoWidth;
         overlayCanvas.height = video.videoHeight;
+        drawingUtils = null;
     }
-    ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 
-    const drawingUtils = new DrawingUtils(ctx);
+    const { DrawingUtils, HandLandmarker } = visionModule;
+    if (!drawingUtils) drawingUtils = new DrawingUtils(overlayCtx);
+
     for (const lm of landmarks) {
         drawingUtils.drawConnectors(lm, HandLandmarker.HAND_CONNECTIONS, { color: '#FFD700', lineWidth: 2 });
         drawingUtils.drawLandmarks(lm, { color: '#FF3333', lineWidth: 1, radius: 2 });
@@ -202,19 +416,14 @@ function processGestures(result) {
     const g = CONFIG.gestures;
 
     if (extensionRatio < g.fistExtensionRatio) {
-        STATE.mode = 'TREE';
-        STATE.focusTarget = null;
+        setMode('TREE');
     } else if (pinchRatio < g.pinchRatio) {
         if (STATE.mode !== 'FOCUS') {
-            STATE.mode = 'FOCUS';
-            const photos = particleSystem.filter((p) => p.type === 'PHOTO');
-            STATE.focusTarget = photos.length
-                ? photos[Math.floor(Math.random() * photos.length)].mesh
-                : null;
+            const target = pickRandomPhoto(STATE.focusTarget);
+            if (target) setMode('FOCUS', target);
         }
     } else if (extensionRatio > g.openExtensionRatio) {
-        STATE.mode = 'SCATTER';
-        STATE.focusTarget = null;
+        setMode('SCATTER');
     }
 
     setStatus(MODE_LABEL[STATE.mode] ?? STATE.mode);

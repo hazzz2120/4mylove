@@ -18,11 +18,29 @@ export function createTree() {
         new THREE.Vector3(0.3, 0.4, 0),
     ]);
 
+    const sphereSegs = CONFIG.render.sphereSegments || 16;
+    const caneSegs = CONFIG.render.caneSegments || 12;
+
     const geo = {
-        sphere: new THREE.SphereGeometry(0.48, 20, 20),
+        sphere: new THREE.SphereGeometry(0.48, sphereSegs, sphereSegs),
         box: new THREE.BoxGeometry(0.55, 0.55, 0.55),
-        cane: new THREE.TubeGeometry(caneCurve, 14, 0.08, 8, false),
+        cane: new THREE.TubeGeometry(caneCurve, caneSegs, 0.08, Math.max(6, Math.floor(caneSegs * 0.6)), false),
     };
+
+    const redMat = CONFIG.render.usePhysicalRed
+        ? new THREE.MeshPhysicalMaterial({
+              color: CONFIG.colors.accentRed,
+              metalness: 0.3,
+              roughness: 0.2,
+              clearcoat: 1.0,
+              emissive: 0x330000,
+          })
+        : new THREE.MeshStandardMaterial({
+              color: CONFIG.colors.accentRed,
+              metalness: 0.35,
+              roughness: 0.22,
+              emissive: 0x330000,
+          });
 
     const mat = {
         gold: new THREE.MeshStandardMaterial({
@@ -40,13 +58,7 @@ export function createTree() {
             emissive: 0x002200,
             emissiveIntensity: 0.2,
         }),
-        red: new THREE.MeshPhysicalMaterial({
-            color: CONFIG.colors.accentRed,
-            metalness: 0.3,
-            roughness: 0.2,
-            clearcoat: 1.0,
-            emissive: 0x330000,
-        }),
+        red: redMat,
         cane: new THREE.MeshStandardMaterial({
             map: createCaneTexture(),
             roughness: 0.4,
@@ -94,12 +106,12 @@ function rollKinds(kinds, total) {
     return counts;
 }
 
-function makeInstancedMesh(geometry, material, count) {
+function makeInstancedMesh(geometry, material, count, options = {}) {
     const mesh = new THREE.InstancedMesh(geometry, material, count);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     mainGroup.add(mesh);
-    return registerInstancedMesh(mesh);
+    return registerInstancedMesh(mesh, options);
 }
 
 export function updateStar(dt = 0.016, mode = 'TREE') {
@@ -166,7 +178,7 @@ export function createDust() {
 
     const geometry = new THREE.TetrahedronGeometry(0.08, 0);
     const material = new THREE.MeshBasicMaterial({ color: 0xffeebb, transparent: true, opacity: 0.8 });
-    const instanced = makeInstancedMesh(geometry, material, count);
+    const instanced = makeInstancedMesh(geometry, material, count, { isDust: true });
 
     for (let i = 0; i < count; i++) {
         const holder = new THREE.Object3D();

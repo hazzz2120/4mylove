@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { scene, mainGroup, clock } from './scene.js';
+import { scene, mainGroup, clock, getEffectivePixelRatio, onPixelRatioChange } from './scene.js';
 import { damp } from './utils.js';
 
 let foliageMat = null;
@@ -22,6 +22,13 @@ export function createEffects() {
     createFairyLights();
     createStarfield();
     createSparkles();
+
+    onPixelRatioChange((pr) => {
+        if (foliageMat) foliageMat.uniforms.uPixelRatio.value = pr;
+        if (fairyMat) fairyMat.uniforms.uPixelRatio.value = pr;
+        if (starfieldMat) starfieldMat.uniforms.uPixelRatio.value = pr;
+        if (sparkleMat) sparkleMat.uniforms.uPixelRatio.value = pr;
+    });
 }
 
 /** Cập nhật shader uniforms và độ biến hình mỗi khung hình. */
@@ -101,16 +108,20 @@ function createFoliage() {
     geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
     geometry.setAttribute('aRandom', new THREE.BufferAttribute(randoms, 1));
 
+    const pointScale = CONFIG.render.foliagePointScale || 1.0;
+
     foliageMat = new THREE.ShaderMaterial({
         uniforms: {
             uTime: { value: 0 },
             uProgress: { value: 1 },
-            uPixelRatio: { value: CONFIG.render.pixelRatio || 1 },
+            uPixelRatio: { value: getEffectivePixelRatio() },
+            uPointScale: { value: pointScale },
         },
         vertexShader: /* glsl */ `
             uniform float uTime;
             uniform float uProgress;
             uniform float uPixelRatio;
+            uniform float uPointScale;
             attribute vec3 aTargetPos;
             attribute vec3 aColor;
             attribute float aRandom;
@@ -131,7 +142,8 @@ function createFoliage() {
 
                 vec3 finalPos = mix(position, aTargetPos + shimmer, t);
                 vec4 mvPosition = modelViewMatrix * vec4(finalPos, 1.0);
-                gl_PointSize = (42.0 * (0.7 + aRandom * 0.9) * uPixelRatio) / max(-mvPosition.z, 1.0);
+                float rawSize = (42.0 * uPointScale * (0.7 + aRandom * 0.9) * uPixelRatio) / max(-mvPosition.z, 1.0);
+                gl_PointSize = min(rawSize, 26.0 * uPixelRatio);
                 gl_Position = projectionMatrix * mvPosition;
 
                 vColor = aColor;
@@ -209,7 +221,7 @@ function createFairyLights() {
         uniforms: {
             uTime: { value: 0 },
             uProgress: { value: 1 },
-            uPixelRatio: { value: CONFIG.render.pixelRatio || 1 },
+            uPixelRatio: { value: getEffectivePixelRatio() },
         },
         vertexShader: /* glsl */ `
             uniform float uTime;
@@ -232,7 +244,8 @@ function createFairyLights() {
                 vec3 finalPos = mix(position, aTargetPos, t);
                 vec4 mvPosition = modelViewMatrix * vec4(finalPos, 1.0);
                 float twinkle = 0.5 + 0.5 * sin(uTime * aSpeed + aPhase);
-                gl_PointSize = ((62.0 + 32.0 * twinkle) * uPixelRatio) / max(-mvPosition.z, 1.0);
+                float rawSize = ((62.0 + 32.0 * twinkle) * uPixelRatio) / max(-mvPosition.z, 1.0);
+                gl_PointSize = min(rawSize, 34.0 * uPixelRatio);
                 gl_Position = projectionMatrix * mvPosition;
 
                 vColor = aColor;
@@ -309,7 +322,7 @@ function createStarfield() {
     starfieldMat = new THREE.ShaderMaterial({
         uniforms: {
             uTime: { value: 0 },
-            uPixelRatio: { value: CONFIG.render.pixelRatio || 1 },
+            uPixelRatio: { value: getEffectivePixelRatio() },
         },
         vertexShader: /* glsl */ `
             uniform float uTime;
@@ -322,7 +335,8 @@ function createStarfield() {
 
             void main() {
                 vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-                gl_PointSize = (aSize * 85.0 * uPixelRatio) / max(-mvPosition.z, 1.0);
+                float rawSize = (aSize * 85.0 * uPixelRatio) / max(-mvPosition.z, 1.0);
+                gl_PointSize = min(rawSize, 14.0 * uPixelRatio);
                 gl_Position = projectionMatrix * mvPosition;
                 vColor = aColor;
                 vAlpha = 0.45 + 0.55 * sin(uTime * 1.1 + aPhase);
@@ -381,7 +395,7 @@ function createSparkles() {
     sparkleMat = new THREE.ShaderMaterial({
         uniforms: {
             uTime: { value: 0 },
-            uPixelRatio: { value: CONFIG.render.pixelRatio || 1 },
+            uPixelRatio: { value: getEffectivePixelRatio() },
         },
         vertexShader: /* glsl */ `
             uniform float uTime;
@@ -399,7 +413,8 @@ function createSparkles() {
                 );
                 vec4 mvPosition = modelViewMatrix * vec4(position + drift, 1.0);
                 float pulse = 0.5 + 0.5 * sin(uTime * 2.2 + aPhase * 2.0);
-                gl_PointSize = ((34.0 + 24.0 * pulse) * uPixelRatio) / max(-mvPosition.z, 1.0);
+                float rawSize = ((34.0 + 24.0 * pulse) * uPixelRatio) / max(-mvPosition.z, 1.0);
+                gl_PointSize = min(rawSize, 22.0 * uPixelRatio);
                 gl_Position = projectionMatrix * mvPosition;
                 vColor = aColor;
                 vAlpha = 0.25 + 0.55 * pulse;

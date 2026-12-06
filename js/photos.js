@@ -3,7 +3,7 @@
  */
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { mainGroup } from './scene.js';
+import { mainGroup, renderer } from './scene.js';
 import { Particle, particleSystem } from './particle.js';
 import { createPlaceholderTexture } from './utils.js';
 
@@ -29,6 +29,12 @@ const BORDER_MATS = CONFIG.colors.polaroidBorders.map(
 );
 
 let layoutQueued = false;
+const photoCountListeners = new Set();
+
+export function onPhotoCountChange(listener) {
+    photoCountListeners.add(listener);
+    return () => photoCountListeners.delete(listener);
+}
 
 export function initPhotos() {
     mainGroup.add(photoMeshGroup);
@@ -36,6 +42,109 @@ export function initPhotos() {
 
 export function photoCount() {
     return photoMeshGroup.children.length;
+}
+
+export function getPhotoGroup() {
+    return photoMeshGroup;
+}
+
+export function getPhotoMeshes() {
+    return photoMeshGroup.children;
+}
+
+export function getPhotoIndex(mesh) {
+    return photoMeshGroup.children.indexOf(mesh);
+}
+
+export function findPhotoRoot(object3D) {
+    let cur = object3D;
+    while (cur && cur.parent) {
+        if (cur.parent === photoMeshGroup) return cur;
+        cur = cur.parent;
+    }
+    return null;
+}
+
+export function pickRandomPhoto(excludeMesh = null) {
+    const meshes = photoMeshGroup.children;
+    if (!meshes.length) return null;
+    if (meshes.length === 1) return meshes[0];
+    let candidate = meshes[Math.floor(Math.random() * meshes.length)];
+    if (candidate === excludeMesh) {
+        const idx = (meshes.indexOf(candidate) + 1) % meshes.length;
+        candidate = meshes[idx];
+    }
+    return candidate;
+}
+
+export function pickAdjacentPhoto(currentMesh, delta = 1) {
+    const meshes = photoMeshGroup.children;
+    if (!meshes.length) return null;
+    const idx = meshes.indexOf(currentMesh);
+    if (idx === -1) return meshes[0];
+    return meshes[(idx + delta + meshes.length) % meshes.length];
+}
+
+function nextFrame() {
+    return new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
+/**
+ * Giảm kích thước ảnh quá lớn (VD 1920x2560) trước khi đưa lên GPU,
+ * giúp tiết kiệm ~8-10 lần VRAM và tránh khựng khung hình trên điện thoại.
+ */
+function optimizeTexture(texture) {
+    const img = texture.image;
+    const maxDim = CONFIG.render.maxTextureSize || 1024;
+    const w = img?.naturalWidth || img?.width || 0;
+    const h = img?.naturalHeight || img?.height || 0;
+
+    let result = texture;
+    if (w && h && Math.max(w, h) > maxDim) {
+        try {
+            const scale = maxDim / Math.max(w, h);
+            const targetW = Math.max(1, Math.round(w * scale));
+            const targetH = Math.max(1, Math.round(h * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = targetW;
+            canvas.height = targetH;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(img, 0, 0, targetW, targetH);
+                const resized = new THREE.CanvasTexture(canvas);
+                texture.dispose();
+                result = resized;
+            }
+        } catch {
+            // Bỏ qua nếu ảnh ngoài miền bị giới hạn CORS, giữ nguyên texture gốc
+        }
+    }
+
+    result.colorSpace = THREE.NoColorSpace;
+    result.generateMipmaps = true;
+    result.minFilter = THREE.LinearMipmapLinearFilter;
+    result.magFilter = THREE.LinearFilter;
+    const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() || 1;
+    result.anisotropy = Math.min(4, maxAniso);
+    return result;
+}
+
+/**
+ * Tải danh sách ảnh tuần tự theo từng nhóm nhỏ để cảnh 3D luôn giữ 60 FPS ngay từ giây đầu.
+ */
+async function loadPhotosBatched(urls, concurrency = 3) {
+    let cursor = 0;
+    const worker = async () => {
+        while (cursor < urls.length) {
+            const url = urls[cursor++];
+            await loadPhoto(url);
+            await nextFrame();
+        }
+    };
+    const count = Math.min(concurrency, urls.length);
+    await Promise.all(Array.from({ length: count }, worker));
 }
 
 /**
@@ -49,9 +158,9 @@ export async function loadInitialPhotos() {
     const local = await readManifest();
 
     if (local.length) {
-        await Promise.all(local.map((name) => loadPhoto(`./images/${name}`)));
+        await loadPhotosBatched(local.map((name) => `./images/${name}`), 3);
     } else {
-        await Promise.all(CONFIG.preload.fallbackImages.map((url) => loadPhoto(url)));
+        await loadPhotosBatched(CONFIG.preload.fallbackImages, 3);
     }
 
     // 一张都没加载成功（离线、或者外链图床挂了）就用本地生成的占位图兜底
@@ -81,8 +190,7 @@ function loadPhoto(url) {
         textureLoader.load(
             url,
             (texture) => {
-                texture.colorSpace = THREE.NoColorSpace;
-                addPhotoToScene(texture);
+                addPhotoToScene(optimizeTexture(texture));
                 resolve(true);
             },
             undefined,
@@ -109,10 +217,13 @@ export function addPhotoToScene(texture) {
         else width = height * aspect;
     }
 
+    const scaleX = width / 1.2;
+    const scaleY = height / 1.2;
+
     const borderMat = BORDER_MATS[photoCount() % BORDER_MATS.length];
     const frame = new THREE.Mesh(FRAME_GEO, borderMat);
-    frame.scale.set(width / 1.2, height / 1.2, 1);
-    frame.position.y = -0.1 * (height / 1.2);
+    frame.scale.set(scaleX, scaleY, 1);
+    frame.position.y = -0.1 * scaleY;
 
     const photoGeo = new THREE.PlaneGeometry(width, height);
     const photoMat = new THREE.MeshBasicMaterial({
@@ -133,11 +244,17 @@ export function addPhotoToScene(texture) {
     const group = new THREE.Group();
     group.add(frame, frontPhoto, backPhoto);
     group.scale.setScalar(0.8);
+    group.userData.frameSize = {
+        width: 1.38 * scaleX,
+        height: 1.62 * scaleY,
+        centerY: -0.1 * scaleY,
+    };
 
     photoMeshGroup.add(group);
     particleSystem.push(new Particle(group, 'PHOTO'));
 
     queueLayout();
+    for (const fn of photoCountListeners) fn(photoMeshGroup.children.length);
     return true;
 }
 
@@ -200,8 +317,7 @@ export function handleImageUpload(event) {
         textureLoader.load(
             url,
             (texture) => {
-                texture.colorSpace = THREE.NoColorSpace;
-                addPhotoToScene(texture);
+                addPhotoToScene(optimizeTexture(texture));
                 URL.revokeObjectURL(url);
             },
             undefined,

@@ -7,7 +7,7 @@
  *
  * 会自动隐藏 UI，并接管形态切换 —— 此时手势识别和 T/S 快捷键都不再生效。
  */
-import { STATE } from './config.js';
+import { setMode } from './config.js';
 
 // 每个形态停留多久（秒）
 const SEQUENCE = [
@@ -28,8 +28,7 @@ export function initDemo(pickFocusTarget) {
     active = new URLSearchParams(location.search).get('demo') === '1';
     if (!active) return false;
 
-    document.body.classList.add('ui-hidden-all');
-    STATE.mode = SEQUENCE[0].mode;
+    document.body.classList.add('ui-hidden-all', 'demo-mode');
     onEnter(SEQUENCE[0].mode, pickFocusTarget);
 
     console.info('[tree] 演示模式：自动循环形态，UI 已隐藏。去掉 ?demo=1 即可恢复正常。');
@@ -44,10 +43,9 @@ export function updateDemo(dt, pickFocusTarget) {
 
     elapsed = 0;
     step = (step + 1) % SEQUENCE.length;
-    STATE.mode = SEQUENCE[step].mode;
-    onEnter(STATE.mode, pickFocusTarget);
+    onEnter(SEQUENCE[step].mode, pickFocusTarget);
 }
 
 function onEnter(mode, pickFocusTarget) {
-    STATE.focusTarget = mode === 'FOCUS' ? pickFocusTarget() : null;
+    setMode(mode, mode === 'FOCUS' ? pickFocusTarget() : null);
 }

@@ -24,38 +24,56 @@ export const CONFIG = {
     },
 
     /**
-     * Phân cấp số lượng hạt theo cấu hình thiết bị.
+     * Phân cấp số lượng hạt và tham số đồ họa theo cấu hình thiết bị.
      */
     quality: {
         high: {
-            count: 1200,
-            dustCount: 1200,
-            snowCount: 700,
-            foliageCount: 12000,
-            fairyCount: 360,
-            starCount: 4000,
-            sparkleCount: 480,
+            count: 1050,
+            dustCount: 1000,
+            snowCount: 650,
+            foliageCount: 10500,
+            fairyCount: 340,
+            starCount: 3600,
+            sparkleCount: 440,
             pixelRatio: 1.5,
+            bloomScale: 0.85,
+            maxTextureSize: 1024,
+            sphereSegments: 16,
+            caneSegments: 12,
+            usePhysicalRed: true,
+            foliagePointScale: 1.0,
         },
         medium: {
-            count: 800,
-            dustCount: 800,
-            snowCount: 450,
-            foliageCount: 8000,
-            fairyCount: 240,
-            starCount: 2500,
-            sparkleCount: 300,
+            count: 720,
+            dustCount: 650,
+            snowCount: 400,
+            foliageCount: 7000,
+            fairyCount: 220,
+            starCount: 2200,
+            sparkleCount: 260,
             pixelRatio: 1.25,
+            bloomScale: 0.75,
+            maxTextureSize: 896,
+            sphereSegments: 12,
+            caneSegments: 10,
+            usePhysicalRed: false,
+            foliagePointScale: 1.1,
         },
         low: {
-            count: 550,
-            dustCount: 500,
-            snowCount: 300,
-            foliageCount: 4500,
+            count: 420,
+            dustCount: 320,
+            snowCount: 220,
+            foliageCount: 4200,
             fairyCount: 150,
-            starCount: 1500,
-            sparkleCount: 180,
-            pixelRatio: 1,
+            starCount: 1100,
+            sparkleCount: 140,
+            pixelRatio: 1.15,
+            bloomScale: 0.7,
+            maxTextureSize: 768,
+            sphereSegments: 10,
+            caneSegments: 8,
+            usePhysicalRed: false,
+            foliagePointScale: 1.25,
         },
     },
 
@@ -66,7 +84,7 @@ export const CONFIG = {
     },
 
     render: {
-        // pixelRatio 同样由 applyQuality() 填入
+        // pixelRatio / bloomScale / maxTextureSize / ... được điền bởi applyQuality()
     },
 
     camera: {
@@ -107,12 +125,41 @@ export const CONFIG = {
 /** 运行时状态，模块之间共享读写。 */
 export const STATE = {
     mode: 'TREE',                  // TREE | SCATTER | FOCUS
+    lastBaseMode: 'TREE',          // Nhớ chế độ trước khi mở ảnh (TREE hoặc SCATTER)
     focusTarget: null,
     hand: { detected: false, x: 0, y: 0 },
     rotation: { x: 0, y: 0 },
     targetRotation: { x: 0, y: 0 },
     userControllingCamera: false,  // Tạm dừng tự xoay khi người dùng kéo chuột/vuốt
 };
+
+const modeListeners = new Set();
+
+export function onModeChange(listener) {
+    modeListeners.add(listener);
+    return () => modeListeners.delete(listener);
+}
+
+export function setMode(mode, focusTarget = null) {
+    if (mode === 'TREE' || mode === 'SCATTER') {
+        STATE.lastBaseMode = mode;
+    }
+    const nextTarget = mode === 'FOCUS' ? focusTarget : null;
+    const changed = STATE.mode !== mode || STATE.focusTarget !== nextTarget;
+    STATE.mode = mode;
+    STATE.focusTarget = nextTarget;
+    if (changed) {
+        for (const fn of modeListeners) fn(STATE.mode, STATE.focusTarget);
+    }
+}
+
+export function isTouchDevice() {
+    if (typeof window === 'undefined') return false;
+    return Boolean(
+        window.matchMedia?.('(pointer: coarse)').matches ||
+        (navigator.maxTouchPoints && navigator.maxTouchPoints > 0 && Math.min(window.innerWidth, window.innerHeight) <= 1024)
+    );
+}
 
 /**
  * 按设备能力挑一档画质，并把结果写回 CONFIG.particles。
@@ -138,6 +185,12 @@ export function applyQuality() {
         starCount,
         sparkleCount,
         pixelRatio,
+        bloomScale,
+        maxTextureSize,
+        sphereSegments,
+        caneSegments,
+        usePhysicalRed,
+        foliagePointScale,
     } = CONFIG.quality[tier];
     Object.assign(CONFIG.particles, {
         count,
@@ -148,19 +201,27 @@ export function applyQuality() {
         starCount,
         sparkleCount,
     });
-    Object.assign(CONFIG.render, { pixelRatio });
+    Object.assign(CONFIG.render, {
+        pixelRatio,
+        bloomScale,
+        maxTextureSize,
+        sphereSegments,
+        caneSegments,
+        usePhysicalRed,
+        foliagePointScale,
+    });
     CONFIG.activeQuality = tier;
 
     return tier;
 }
 
 function detectTier() {
-    // 粗略指针 = 触摸屏，基本等同于手机 / 平板
-    const isTouch = window.matchMedia?.('(pointer: coarse)').matches;
+    const isTouch = isTouchDevice();
     const cores = navigator.hardwareConcurrency || 4;
-    const narrow = Math.min(window.innerWidth, window.innerHeight) < 500;
+    const memory = navigator.deviceMemory || 8;
+    const narrow = Math.min(window.innerWidth, window.innerHeight) < 540;
 
-    if (isTouch && (narrow || cores <= 4)) return 'low';
-    if (isTouch || cores <= 4) return 'medium';
+    if (isTouch && (narrow || cores <= 4 || memory <= 4)) return 'low';
+    if (isTouch || cores <= 4 || memory <= 4) return 'medium';
     return 'high';
 }

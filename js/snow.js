@@ -3,7 +3,7 @@
  */
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { scene, clock } from './scene.js';
+import { scene, clock, getEffectivePixelRatio, onPixelRatioChange } from './scene.js';
 import { createSnowflakeTexture } from './utils.js';
 
 const AREA = { x: 100, y: 60, z: 60 };
@@ -35,7 +35,7 @@ export function createSnow() {
     snowMat = new THREE.ShaderMaterial({
         uniforms: {
             uTime: { value: 0 },
-            uPixelRatio: { value: CONFIG.render.pixelRatio || 1 },
+            uPixelRatio: { value: getEffectivePixelRatio() },
             uHeight: { value: AREA.y },
             uMap: { value: createSnowflakeTexture() },
         },
@@ -55,7 +55,8 @@ export function createSnow() {
                 p.z += cos(uTime * 1.1 + aPhase) * aSway * 0.6;
 
                 vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
-                gl_PointSize = (28.0 * uPixelRatio) / max(-mvPosition.z, 1.0);
+                float rawSize = (28.0 * uPixelRatio) / max(-mvPosition.z, 1.0);
+                gl_PointSize = min(rawSize, 20.0 * uPixelRatio);
                 gl_Position = projectionMatrix * mvPosition;
             }
         `,
@@ -75,6 +76,10 @@ export function createSnow() {
     const snowSystem = new THREE.Points(geometry, snowMat);
     snowSystem.frustumCulled = false;
     scene.add(snowSystem);
+
+    onPixelRatioChange((pr) => {
+        if (snowMat) snowMat.uniforms.uPixelRatio.value = pr;
+    });
 }
 
 export function updateSnow() {

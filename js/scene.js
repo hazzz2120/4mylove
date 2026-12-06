@@ -12,7 +12,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-import { CONFIG, STATE } from './config.js';
+import { CONFIG, STATE, isTouchDevice } from './config.js';
 import { damp } from './utils.js';
 
 export let scene;
@@ -24,22 +24,99 @@ export let controls;
 export let mainGroup;
 
 let bloomPass;
+let pixelRatioCap = 1;
+let wasPortrait = false;
+let lastWidth = 0;
+let lastHeight = 0;
+let lastPixelRatio = 0;
+let resizeRafId = 0;
+const pixelRatioListeners = new Set();
 
 export const clock = new THREE.Clock();
 
+export function onPixelRatioChange(listener) {
+    pixelRatioListeners.add(listener);
+    return () => pixelRatioListeners.delete(listener);
+}
+
+export function getEffectivePixelRatio() {
+    return renderer ? renderer.getPixelRatio() : Math.min(window.devicePixelRatio || 1, CONFIG.render.pixelRatio || 1);
+}
+
+function getIdealCameraZ(aspect) {
+    const baseZ = CONFIG.camera.z;
+    if (aspect >= 0.85) return baseZ;
+    // Màn hình dọc (điện thoại): kéo camera ra vừa đủ để cả cây thông nổi bật và cân đối
+    return THREE.MathUtils.clamp(baseZ * (0.72 / Math.max(aspect, 0.44)), baseZ, 60);
+}
+
+function applyRendererResolution(width, height, force = false) {
+    const pr = Math.min(window.devicePixelRatio || 1, pixelRatioCap);
+    if (!force && width === lastWidth && height === lastHeight && Math.abs(pr - lastPixelRatio) < 0.001) {
+        return;
+    }
+    lastWidth = width;
+    lastHeight = height;
+    lastPixelRatio = pr;
+
+    renderer.setPixelRatio(pr);
+    renderer.setSize(width, height);
+    composer.setPixelRatio(pr);
+    composer.setSize(width, height);
+
+    if (bloomPass) {
+        const effW = Math.max(2, Math.floor(width * pr));
+        const effH = Math.max(2, Math.floor(height * pr));
+        const scale = CONFIG.render.bloomScale ?? 0.75;
+        let bw = Math.floor(effW * scale);
+        let bh = Math.floor(effH * scale);
+        // Giữ cạnh ngắn >= 320px (nhưng không vượt quá độ phân giải thực) để 5 tầng mip của
+        // UnrealBloomPass không bị vỡ thành ô vuông trên màn hình điện thoại hẹp.
+        const minSide = Math.min(bw, bh);
+        const targetMinSide = Math.min(320, Math.min(effW, effH));
+        if (minSide > 0 && minSide < targetMinSide) {
+            const boost = targetMinSide / minSide;
+            bw = Math.min(effW, Math.round(bw * boost));
+            bh = Math.min(effH, Math.round(bh * boost));
+        }
+        bloomPass.setSize(Math.max(2, bw), Math.max(2, bh));
+    }
+
+    for (const fn of pixelRatioListeners) fn(pr);
+}
+
+export function lowerRenderResolution(minCap = 0.75) {
+    const effectivePr = Math.min(window.devicePixelRatio || 1, pixelRatioCap);
+    const nextCap = Math.max(minCap, Number((effectivePr - 0.15).toFixed(2)));
+    if (nextCap >= effectivePr - 0.01) return false;
+    pixelRatioCap = nextCap;
+    applyRendererResolution(window.innerWidth, Math.max(window.innerHeight, 1), true);
+    return true;
+}
+
 export function initScene() {
     const container = document.getElementById('canvas-container');
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const aspect = width / Math.max(height, 1);
+
+    pixelRatioCap = CONFIG.render.pixelRatio || 1;
+    wasPortrait = aspect < 0.85;
 
     scene = new THREE.Scene();
     scene.background = new THREE.Color(CONFIG.colors.bg);
     scene.fog = new THREE.FogExp2(CONFIG.colors.fog, 0.015);
 
-    camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 1000);
-    camera.position.set(0, 2, CONFIG.camera.z);
+    camera = new THREE.PerspectiveCamera(42, aspect, 0.1, 1000);
+    camera.position.set(0, 2, getIdealCameraZ(aspect));
 
-    renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'high-performance' });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.render.pixelRatio));
+    renderer = new THREE.WebGLRenderer({
+        antialias: false,
+        alpha: true,
+        powerPreference: 'high-performance',
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap));
+    renderer.setSize(width, height);
     renderer.toneMapping = THREE.ReinhardToneMapping;
     renderer.toneMappingExposure = 2.2;
     container.appendChild(renderer.domElement);
@@ -50,14 +127,17 @@ export function initScene() {
     setupEnvironment();
     setupLights();
     setupControls();
-    setupPostProcessing();
+    setupPostProcessing(width, height);
+    applyRendererResolution(width, height, true);
 
-    window.addEventListener('resize', onResize);
+    window.addEventListener('resize', scheduleResize, { passive: true });
 }
 
 function setupEnvironment() {
     const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const envScene = new RoomEnvironment();
+    scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+    envScene.dispose();
     pmrem.dispose();
 }
 
@@ -89,16 +169,21 @@ function setupLights() {
  * 之前的版本 import 了 OrbitControls 却从未实例化，所以没有摄像头时整个项目是不能交互的。
  */
 function setupControls() {
+    const touch = isTouchDevice();
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
-    controls.rotateSpeed = 0.95;
-    controls.zoomSpeed = 0.9;
+    controls.dampingFactor = 0.06;
+    controls.rotateSpeed = touch ? 0.72 : 0.9;
+    controls.zoomSpeed = 0.85;
     controls.enablePan = false;
     controls.minDistance = CONFIG.camera.minDistance;
     controls.maxDistance = CONFIG.camera.maxDistance;
     controls.minPolarAngle = 0.25;
     controls.maxPolarAngle = Math.PI - 0.25;
+    controls.touches = {
+        ONE: THREE.TOUCH.ROTATE,
+        TWO: THREE.TOUCH.DOLLY_ROTATE,
+    };
     controls.target.set(0, 2, 0);
 
     // 用户拖拽时暂停树的自转，松手后恢复，避免两种旋转叠加导致晕眩。
@@ -135,9 +220,10 @@ const VignetteShader = {
     `,
 };
 
-function setupPostProcessing() {
+function setupPostProcessing(width, height) {
+    const scale = CONFIG.render.bloomScale ?? 0.75;
     bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(window.innerWidth, window.innerHeight),
+        new THREE.Vector2(Math.max(2, Math.floor(width * scale)), Math.max(2, Math.floor(height * scale))),
         0.62,
         0.45,
         0.7
@@ -159,9 +245,35 @@ export function updateBloom(dt, mode) {
     bloomPass.threshold = THREE.MathUtils.lerp(bloomPass.threshold, targetThreshold, k);
 }
 
+const _resizeDir = new THREE.Vector3();
+
+function scheduleResize() {
+    if (resizeRafId) return;
+    resizeRafId = requestAnimationFrame(() => {
+        resizeRafId = 0;
+        onResize();
+    });
+}
+
 function onResize() {
-    camera.aspect = window.innerWidth / window.innerHeight;
+    const width = window.innerWidth;
+    const height = Math.max(window.innerHeight, 1);
+    const aspect = width / height;
+
+    camera.aspect = aspect;
     camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    composer.setSize(window.innerWidth, window.innerHeight);
+
+    const isPortrait = aspect < 0.85;
+    if (isPortrait !== wasPortrait) {
+        wasPortrait = isPortrait;
+        const targetDist = getIdealCameraZ(aspect);
+        _resizeDir.copy(camera.position).sub(controls.target);
+        if (_resizeDir.lengthSq() > 0.001) {
+            _resizeDir.normalize().multiplyScalar(targetDist);
+            camera.position.copy(controls.target).add(_resizeDir);
+            controls.update();
+        }
+    }
+
+    applyRendererResolution(width, height);
 }

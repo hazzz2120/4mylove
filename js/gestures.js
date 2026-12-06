@@ -400,8 +400,9 @@ function processGestures(result) {
                 STATE.targetRotation.y += dx * 4.2;
             }
             if (Math.abs(dy) > 0.002) {
+                // MediaPipe y increases downward, so subtract dy to move the tree up when hand moves up
                 STATE.targetRotation.x = THREE.MathUtils.clamp(
-                    STATE.targetRotation.x + dy * 2.4,
+                    STATE.targetRotation.x - dy * 2.4,
                     -0.75,
                     0.75
                 );

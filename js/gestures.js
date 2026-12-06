@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three';
 import { CONFIG, STATE, isTouchDevice, setMode } from './config.js';
-import { pickRandomPhoto } from './photos.js';
+import { pickNearestPhoto } from './photos.js';
 import { setStatus, setDebug } from './ui.js';
 
 const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm';
@@ -419,7 +419,7 @@ function processGestures(result) {
         setMode('TREE');
     } else if (pinchRatio < g.pinchRatio) {
         if (STATE.mode !== 'FOCUS') {
-            const target = pickRandomPhoto(STATE.focusTarget);
+            const target = pickNearestPhoto();
             if (target) setMode('FOCUS', target);
         }
     } else if (extensionRatio > g.openExtensionRatio) {

@@ -3,7 +3,7 @@
  */
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { mainGroup, renderer } from './scene.js';
+import { camera, mainGroup, renderer } from './scene.js';
 import { Particle, particleSystem } from './particle.js';
 import { createPlaceholderTexture } from './utils.js';
 
@@ -16,6 +16,10 @@ const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
 const photoMeshGroup = new THREE.Group();
 const textureLoader = new THREE.TextureLoader();
+
+const _nearestWorldPos = new THREE.Vector3();
+const _nearestCamPos = new THREE.Vector3();
+const _nearestNdcPos = new THREE.Vector3();
 
 // Khung ảnh Polaroid hai mặt với viền cổ điển nhiều sắc độ
 const FRAME_GEO = new THREE.BoxGeometry(1.38, 1.62, 0.04);
@@ -75,6 +79,63 @@ export function pickRandomPhoto(excludeMesh = null) {
         candidate = meshes[idx];
     }
     return candidate;
+}
+
+/**
+ * Chọn bức ảnh gần camera nhất (ưu tiên ảnh đang hiển thị trong khung hình và ở phía trước camera).
+ */
+export function pickNearestPhoto() {
+    const meshes = photoMeshGroup.children;
+    if (!meshes.length) return null;
+    if (meshes.length === 1 || !camera) return meshes[0];
+
+    camera.updateMatrixWorld();
+    if (mainGroup) {
+        mainGroup.updateMatrixWorld(true);
+    } else {
+        photoMeshGroup.updateMatrixWorld(true);
+    }
+
+    let bestVisible = null;
+    let bestVisibleDistSq = Infinity;
+    let bestInFront = null;
+    let bestInFrontDistSq = Infinity;
+    let bestAny = null;
+    let bestAnyDistSq = Infinity;
+
+    for (let i = 0; i < meshes.length; i++) {
+        const mesh = meshes[i];
+        mesh.getWorldPosition(_nearestWorldPos);
+
+        const distSq = _nearestWorldPos.distanceToSquared(camera.position);
+        if (distSq < bestAnyDistSq) {
+            bestAnyDistSq = distSq;
+            bestAny = mesh;
+        }
+
+        _nearestCamPos.copy(_nearestWorldPos).applyMatrix4(camera.matrixWorldInverse);
+        if (_nearestCamPos.z < 0) {
+            if (distSq < bestInFrontDistSq) {
+                bestInFrontDistSq = distSq;
+                bestInFront = mesh;
+            }
+
+            _nearestNdcPos.copy(_nearestWorldPos).project(camera);
+            if (
+                Math.abs(_nearestNdcPos.x) <= 1.05 &&
+                Math.abs(_nearestNdcPos.y) <= 1.05 &&
+                _nearestNdcPos.z >= -1 &&
+                _nearestNdcPos.z <= 1
+            ) {
+                if (distSq < bestVisibleDistSq) {
+                    bestVisibleDistSq = distSq;
+                    bestVisible = mesh;
+                }
+            }
+        }
+    }
+
+    return bestVisible || bestInFront || bestAny || meshes[0];
 }
 
 export function pickAdjacentPhoto(currentMesh, delta = 1) {

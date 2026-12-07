@@ -3,6 +3,7 @@
  * Luôn neo ở giữa cây ở cả chế độ TREE và SCATTER để người dùng chạm hoặc chụm tay mở thư.
  */
 import * as THREE from 'three';
+import { CONFIG } from './config.js';
 import { camera, clock, mainGroup } from './scene.js';
 import { damp } from './utils.js';
 
@@ -125,7 +126,7 @@ export function initLetter() {
     if (letterGroup) return letterGroup;
 
     letterGroup = new THREE.Group();
-    letterGroup.position.set(0, 1.0, 0);
+    letterGroup.position.set(0, CONFIG.particles.treeHeight / 2 + 2.85, 0);
 
     // 1. Thân phong bì giấy da kem/champagne (2.2 W x 1.5 H x 0.12 D)
     const frontTex = createEnvelopeTexture(true);
@@ -200,7 +201,7 @@ export function initLetter() {
     letterGroup.add(letterLight);
 
     // 4. Hitbox vô hình cho Raycaster (không dùng visible: false vì Raycaster sẽ bỏ qua)
-    const hitboxGeo = new THREE.BoxGeometry(2.6, 1.9, 0.8);
+    const hitboxGeo = new THREE.BoxGeometry(3.0, 3.6, 1.2);
     const hitboxMat = new THREE.MeshBasicMaterial({
         transparent: true,
         opacity: 0,
@@ -208,6 +209,7 @@ export function initLetter() {
     });
     hitboxMesh = new THREE.Mesh(hitboxGeo, hitboxMat);
     hitboxMesh.name = 'letter-hitbox';
+    hitboxMesh.position.set(0, -0.8, 0);
     letterGroup.add(hitboxMesh);
 
     if (mainGroup) {
@@ -217,22 +219,23 @@ export function initLetter() {
     return letterGroup;
 }
 
-/** Cập nhật vị trí neo ở tâm cây, xoay tại chỗ, tỉ lệ và nhịp sáng của con dấu. */
+/** Cập nhật vị trí neo trên ngôi sao đỉnh cây, xoay tại chỗ, tỉ lệ và nhịp sáng của con dấu. */
 export function updateLetter(dt, mode) {
     if (!letterGroup) return;
 
     const t = clock.elapsedTime;
+    const baseY = CONFIG.particles.treeHeight / 2 + 2.85;
 
-    // Neo ở tâm (0, 1.0, 0) kèm nhấp nhô nhẹ ở cả TREE và SCATTER
-    letterGroup.position.set(0, 1.0 + Math.sin(t * 1.6) * 0.25, 0);
+    // Neo phía trên ngôi sao đỉnh cây kèm nhấp nhô nhẹ ở cả TREE và SCATTER
+    letterGroup.position.set(0, baseY + Math.sin(t * 1.6) * 0.22, 0);
 
     // Xoay tại chỗ quanh trục Y kèm nghiêng nhẹ X/Z
     letterGroup.rotation.y += dt * 0.85;
     letterGroup.rotation.x = Math.sin(t * 1.1) * 0.08;
     letterGroup.rotation.z = Math.cos(t * 0.9) * 0.06;
 
-    // Chuyển tỉ lệ mượt (1.0 ở TREE, 1.35 ở SCATTER)
-    const targetScale = mode === 'SCATTER' ? 1.35 : 1.0;
+    // Chuyển tỉ lệ mượt (0.86 ở TREE, 1.12 ở SCATTER)
+    const targetScale = mode === 'SCATTER' ? 1.12 : 0.86;
     const nextScale = THREE.MathUtils.lerp(letterGroup.scale.x, targetScale, damp(5.0, dt));
     letterGroup.scale.setScalar(nextScale);
 

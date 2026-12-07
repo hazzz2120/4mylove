@@ -88,10 +88,7 @@ function createFoliage() {
         const normalizedY = (y + h / 2) / h;
         const maxR = Math.max(rBase * (1 - normalizedY), 0.35);
         const treeTheta = Math.random() * Math.PI * 2;
-        let treeR = Math.pow(Math.random(), 0.55) * maxR;
-        if (Math.abs(y - 1.0) < 2.2 && treeR < 1.9) {
-            treeR = Math.min(maxR, Math.max(treeR, 1.9 + Math.random() * 0.6));
-        }
+        const treeR = Math.pow(Math.random(), 0.55) * maxR;
 
         targetPositions[i * 3] = treeR * Math.cos(treeTheta);
         targetPositions[i * 3 + 1] = y;

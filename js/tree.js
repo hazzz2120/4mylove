@@ -117,12 +117,12 @@ function makeInstancedMesh(geometry, material, count, options = {}) {
 export function updateStar(dt = 0.016, mode = 'TREE') {
     if (!star) return;
 
-    const baseY = CONFIG.particles.treeHeight / 2 + 1.3;
+    const baseY = CONFIG.particles.treeHeight / 2 + 1.1;
     star.position.y = baseY + Math.sin(clock.elapsedTime * 1.8) * 0.25;
     star.rotation.y += dt * 0.7;
     star.rotation.z = Math.sin(clock.elapsedTime * 1.1) * 0.08;
 
-    const targetScale = mode === 'TREE' ? 1 : 0.001;
+    const targetScale = mode === 'TREE' ? 1 : 0.72;
     const nextScale = THREE.MathUtils.lerp(star.scale.x, targetScale, damp(3.5, dt));
     star.scale.setScalar(nextScale);
 
@@ -132,8 +132,8 @@ export function updateStar(dt = 0.016, mode = 'TREE') {
 function createStar() {
     const shape = new THREE.Shape();
     const points = 5;
-    const outerRadius = 1.5;
-    const innerRadius = 0.7;
+    const outerRadius = 1.35;
+    const innerRadius = 0.63;
 
     for (let i = 0; i < points * 2; i++) {
         const angle = (i * Math.PI) / points + Math.PI / 2;
@@ -163,7 +163,7 @@ function createStar() {
     });
 
     const starMesh = new THREE.Mesh(geometry, material);
-    starMesh.position.set(0, CONFIG.particles.treeHeight / 2 + 1.3, 0);
+    starMesh.position.set(0, CONFIG.particles.treeHeight / 2 + 1.1, 0);
 
     const starLight = new THREE.PointLight(0xffe082, 3.5, 16);
     starMesh.add(starLight);

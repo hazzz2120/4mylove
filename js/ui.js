@@ -19,6 +19,7 @@ let letterFormEl = null;
 let letterPasswordEl = null;
 let letterTogglePassEl = null;
 let letterErrorEl = null;
+let handCursorEl = null;
 let uiActions = {};
 
 export function initUI(actions = {}) {
@@ -28,6 +29,7 @@ export function initUI(actions = {}) {
     debugEl = document.getElementById('debug-info');
     onboardingEl = document.getElementById('onboarding');
     toastEl = document.getElementById('toast');
+    handCursorEl = document.getElementById('hand-cursor');
     letterModalEl = document.getElementById('letter-modal');
     letterLockViewEl = document.getElementById('letter-lock-view');
     letterContentViewEl = document.getElementById('letter-content-view');
@@ -205,4 +207,23 @@ export function hideLoader() {
     loader.style.pointerEvents = 'none';
     loader.style.opacity = '0';
     setTimeout(() => loader.remove(), 650);
+}
+
+/* ---------- Con trỏ tay ảo ---------- */
+
+export function updateHandCursor({ visible, x, y, targetType = 'NONE', pinching = false }) {
+    if (!handCursorEl) return;
+    handCursorEl.hidden = !visible;
+    if (!visible) return;
+    handCursorEl.style.setProperty('--hx', `${(x * 100).toFixed(2)}vw`);
+    handCursorEl.style.setProperty('--hy', `${(y * 100).toFixed(2)}vh`);
+    handCursorEl.classList.toggle('hover-letter', targetType === 'LETTER');
+    handCursorEl.classList.toggle('hover-photo', targetType === 'PHOTO');
+    handCursorEl.classList.toggle('is-pinching', Boolean(pinching));
+}
+
+export function hideHandCursor() {
+    if (!handCursorEl) return;
+    handCursorEl.hidden = true;
+    handCursorEl.classList.remove('hover-letter', 'hover-photo', 'is-pinching');
 }

@@ -9,8 +9,15 @@
 import * as THREE from 'three';
 import { CONFIG, STATE, isTouchDevice, setMode } from './config.js';
 import { pickNearestPhoto, getPhotoMeshes } from './photos.js';
-import { shouldPinchOpenLetter } from './letter.js';
-import { setStatus, setDebug, openLetterModal, isLetterModalOpen } from './ui.js';
+import { pickPinchTarget } from './letter.js';
+import {
+    setStatus,
+    setDebug,
+    openLetterModal,
+    isLetterModalOpen,
+    updateHandCursor,
+    hideHandCursor,
+} from './ui.js';
 
 const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm';
 const MODEL_PATH =
@@ -42,6 +49,7 @@ let lastDetectTime = 0;
 let consecutiveErrors = 0;
 let prevHand = null;
 let smoothHand = { x: 0, y: 0 };
+let smoothPinch = { x: 0.5, y: 0.5 };
 
 const stateListeners = new Set();
 
@@ -230,6 +238,8 @@ export function stopGestures({ silent = false } = {}) {
 
     STATE.hand.detected = false;
     prevHand = null;
+    smoothPinch = { x: 0.5, y: 0.5 };
+    hideHandCursor();
     hideWebcamUI('');
     setDebug('—');
     emitState('idle', silent ? '' : 'Đã tắt camera cử chỉ');
@@ -360,6 +370,7 @@ function processGestures(result) {
     drawHandDebug(result.landmarks);
 
     if (isLetterModalOpen()) {
+        hideHandCursor();
         setStatus('💌 Đang mở bức thư');
         return;
     }
@@ -367,6 +378,8 @@ function processGestures(result) {
     if (!result.landmarks?.length) {
         STATE.hand.detected = false;
         prevHand = null;
+        smoothPinch = { x: 0.5, y: 0.5 };
+        hideHandCursor();
         setStatus('Chưa thấy bàn tay');
         setDebug('—');
         return;
@@ -380,23 +393,31 @@ function processGestures(result) {
     if (handSize < CONFIG.gestures.minHandSize) {
         STATE.hand.detected = false;
         prevHand = null;
+        smoothPinch = { x: 0.5, y: 0.5 };
+        hideHandCursor();
         return;
     }
 
     STATE.hand.detected = true;
 
-    // Tọa độ đồng bộ trực tiếp với cam không lật: sang phải -> +x, sang trái -> -x
-    const rawX = (middleMCP.x - 0.5) * 2;
+    // Camera trước phản chiếu: tay sang trái -> rawX giảm, tay sang phải -> rawX tăng
+    const rawX = (0.5 - middleMCP.x) * 2;
     const rawY = (middleMCP.y - 0.5) * 2;
+    const pinchX = (lm[4].x + lm[8].x) * 0.5;
+    const pinchY = (lm[4].y + lm[8].y) * 0.5;
 
     if (!prevHand) {
         smoothHand.x = rawX;
         smoothHand.y = rawY;
+        smoothPinch.x = pinchX;
+        smoothPinch.y = pinchY;
         prevHand = { x: rawX, y: rawY };
     } else {
         const alpha = 0.35;
         smoothHand.x += (rawX - smoothHand.x) * alpha;
         smoothHand.y += (rawY - smoothHand.y) * alpha;
+        smoothPinch.x += (pinchX - smoothPinch.x) * alpha;
+        smoothPinch.y += (pinchY - smoothPinch.y) * alpha;
 
         if (STATE.mode !== 'FOCUS') {
             const dx = smoothHand.x - prevHand.x;
@@ -439,22 +460,54 @@ function processGestures(result) {
     );
 
     const g = CONFIG.gestures;
+    const isPinching = pinchRatio < g.pinchRatio;
+
+    const screenX = THREE.MathUtils.clamp(1 - smoothPinch.x, 0, 1);
+    const screenY = THREE.MathUtils.clamp(smoothPinch.y, 0, 1);
+    const ndcX = screenX * 2 - 1;
+    const ndcY = 1 - screenY * 2;
+
+    let hit = null;
+    if (STATE.mode !== 'FOCUS') {
+        hit = pickPinchTarget(ndcX, ndcY, getPhotoMeshes());
+        updateHandCursor({
+            visible: true,
+            x: screenX,
+            y: screenY,
+            targetType: hit.type,
+            pinching: isPinching,
+        });
+    } else {
+        hideHandCursor();
+    }
 
     if (extensionRatio < g.fistExtensionRatio) {
         setMode('TREE');
-    } else if (pinchRatio < g.pinchRatio) {
+    } else if (isPinching) {
         if (STATE.mode !== 'FOCUS') {
-            if (shouldPinchOpenLetter(getPhotoMeshes())) {
+            if (hit?.type === 'LETTER') {
+                hideHandCursor();
                 openLetterModal();
                 setStatus('💌 Chụm ngón · Mở bức thư');
                 return;
             }
-            const target = pickNearestPhoto();
-            if (target) setMode('FOCUS', target);
+            const target = hit?.type === 'PHOTO' && hit.target ? hit.target : pickNearestPhoto();
+            if (target) {
+                hideHandCursor();
+                setMode('FOCUS', target);
+            }
         }
     } else if (extensionRatio > g.openExtensionRatio) {
         setMode('SCATTER');
     }
 
-    setStatus(MODE_LABEL[STATE.mode] ?? STATE.mode);
+    if (STATE.mode === 'FOCUS') {
+        hideHandCursor();
+    }
+
+    if (!isPinching && STATE.mode !== 'FOCUS' && hit?.type === 'LETTER') {
+        setStatus('💌 Đang chỉ vào bức thư · Chụm tay để mở');
+    } else {
+        setStatus(MODE_LABEL[STATE.mode] ?? STATE.mode);
+    }
 }

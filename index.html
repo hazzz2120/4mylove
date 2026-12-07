@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&family=Playfair+Display:wght@400;600;700&display=swap">
-    <link rel="stylesheet" href="css/style.css?v=20261207-1">
+    <link rel="stylesheet" href="css/style.css?v=20261207-2">
 
     <script type="importmap">
     {
@@ -31,19 +31,19 @@
             "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
             "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
             "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm",
-            "./js/capture.js": "./js/capture.js?v=20261207-1",
-            "./js/config.js": "./js/config.js?v=20261207-1",
-            "./js/demo.js": "./js/demo.js?v=20261207-1",
-            "./js/effects.js": "./js/effects.js?v=20261207-1",
-            "./js/gestures.js": "./js/gestures.js?v=20261207-1",
-            "./js/letter.js": "./js/letter.js?v=20261207-1",
-            "./js/particle.js": "./js/particle.js?v=20261207-1",
-            "./js/photos.js": "./js/photos.js?v=20261207-1",
-            "./js/scene.js": "./js/scene.js?v=20261207-1",
-            "./js/snow.js": "./js/snow.js?v=20261207-1",
-            "./js/tree.js": "./js/tree.js?v=20261207-1",
-            "./js/ui.js": "./js/ui.js?v=20261207-1",
-            "./js/utils.js": "./js/utils.js?v=20261207-1"
+            "./js/capture.js": "./js/capture.js?v=20261207-2",
+            "./js/config.js": "./js/config.js?v=20261207-2",
+            "./js/demo.js": "./js/demo.js?v=20261207-2",
+            "./js/effects.js": "./js/effects.js?v=20261207-2",
+            "./js/gestures.js": "./js/gestures.js?v=20261207-2",
+            "./js/letter.js": "./js/letter.js?v=20261207-2",
+            "./js/particle.js": "./js/particle.js?v=20261207-2",
+            "./js/photos.js": "./js/photos.js?v=20261207-2",
+            "./js/scene.js": "./js/scene.js?v=20261207-2",
+            "./js/snow.js": "./js/snow.js?v=20261207-2",
+            "./js/tree.js": "./js/tree.js?v=20261207-2",
+            "./js/ui.js": "./js/ui.js?v=20261207-2",
+            "./js/utils.js": "./js/utils.js?v=20261207-2"
         }
     }
     </script>
@@ -70,6 +70,8 @@
         </div>
     </div>
 
+    <div id="hand-cursor" hidden aria-hidden="true"></div>
+
     <!-- Hướng dẫn sử dụng bằng cử chỉ -->
     <div id="onboarding" hidden>
         <div class="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
@@ -91,7 +93,7 @@
                 <li>
                     <span class="gesture-emoji" aria-hidden="true">🤏</span>
                     <strong>Chụm 2 ngón tay <small>(ngón cái &amp; ngón trỏ)</small></strong>
-                    <span>Tự động chọn và phóng to bức ảnh gần nhất hoặc mở bức thư ở giữa (có mật khẩu) · xòe tay hoặc nắm tay để quay lại.</span>
+                    <span>Hướng vòng sáng vào bức thư ở giữa và chụm ngón để mở (có mật khẩu), hoặc chụm ở vị trí khác / vào ảnh để phóng to bức ảnh đó · xòe tay hoặc nắm tay để quay lại.</span>
                 </li>
             </ul>
             <div class="onboarding-tips">
@@ -168,6 +170,6 @@
         </div>
     </div>
 
-    <script type="module" src="js/main.js?v=20261207-1"></script>
+    <script type="module" src="js/main.js?v=20261207-2"></script>
 </body>
 </html>

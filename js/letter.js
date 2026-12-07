@@ -3,21 +3,18 @@
  * Luôn neo ở giữa cây ở cả chế độ TREE và SCATTER để người dùng chạm hoặc chụm tay mở thư.
  */
 import * as THREE from 'three';
-import { STATE } from './config.js';
 import { camera, clock, mainGroup } from './scene.js';
 import { damp } from './utils.js';
 
 let letterGroup = null;
+let hitboxMesh = null;
 let waxMat = null;
 let haloRing = null;
 let haloMat = null;
 let letterLight = null;
 
-const _letterWorldPos = new THREE.Vector3();
-const _letterCamPos = new THREE.Vector3();
-const _letterNdcPos = new THREE.Vector3();
-const _photoWorldPos = new THREE.Vector3();
-const _photoCamPos = new THREE.Vector3();
+const _raycaster = new THREE.Raycaster();
+const _ndc = new THREE.Vector2();
 
 /** Tạo texture giấy da kem/champagne độ phân giải cao cho mặt trước & sau phong bì. */
 function createEnvelopeTexture(isFront = true) {
@@ -203,13 +200,13 @@ export function initLetter() {
     letterGroup.add(letterLight);
 
     // 4. Hitbox vô hình cho Raycaster (không dùng visible: false vì Raycaster sẽ bỏ qua)
-    const hitboxGeo = new THREE.BoxGeometry(2.8, 2.1, 0.9);
+    const hitboxGeo = new THREE.BoxGeometry(2.6, 1.9, 0.8);
     const hitboxMat = new THREE.MeshBasicMaterial({
         transparent: true,
         opacity: 0,
         depthWrite: false,
     });
-    const hitboxMesh = new THREE.Mesh(hitboxGeo, hitboxMat);
+    hitboxMesh = new THREE.Mesh(hitboxGeo, hitboxMat);
     hitboxMesh.name = 'letter-hitbox';
     letterGroup.add(hitboxMesh);
 
@@ -272,54 +269,44 @@ export function isLetterObject(obj) {
 }
 
 /**
- * Quyết định cử chỉ pinch nên mở lá thư ở tâm hay nhường cho một bức ảnh đang chắn phía trước.
+ * Raycast từ tọa độ NDC của con trỏ tay để xác định mục tiêu pinch (lá thư ở tâm hay ảnh).
  */
-export function shouldPinchOpenLetter(photoMeshes) {
-    if (!letterGroup || !camera) return false;
+export function pickPinchTarget(ndcX, ndcY, photoMeshes) {
+    if (!camera) return { type: 'NONE', target: null };
 
     camera.updateMatrixWorld();
     if (mainGroup) {
         mainGroup.updateMatrixWorld(true);
-    } else {
+    } else if (letterGroup) {
         letterGroup.updateMatrixWorld(true);
     }
 
-    letterGroup.getWorldPosition(_letterWorldPos);
-    _letterCamPos.copy(_letterWorldPos).applyMatrix4(camera.matrixWorldInverse);
+    const photos = photoMeshes || [];
+    const targets = [];
+    if (hitboxMesh) targets.push(hitboxMesh);
+    for (let i = 0; i < photos.length; i++) {
+        if (photos[i]) targets.push(photos[i]);
+    }
+    if (!targets.length) return { type: 'NONE', target: null };
 
-    // Camera nhìn dọc theo trục -Z: >= 0 nghĩa là ở phía sau camera
-    if (_letterCamPos.z >= -0.1) return false;
+    _ndc.set(ndcX, ndcY);
+    _raycaster.setFromCamera(_ndc, camera);
+    const hits = _raycaster.intersectObjects(targets, true);
+    if (!hits.length) return { type: 'NONE', target: null };
 
-    _letterNdcPos.copy(_letterWorldPos).project(camera);
-    if (Math.abs(_letterNdcPos.x) > 0.9 || Math.abs(_letterNdcPos.y) > 0.9) {
-        return false;
+    const hitObj = hits[0].object;
+    if (isLetterObject(hitObj)) {
+        return { type: 'LETTER', target: letterGroup };
     }
 
-    const blockingRadius = STATE.mode === 'SCATTER' ? 3.2 : 2.4;
-    const letterRayX = _letterCamPos.x / -_letterCamPos.z;
-    const letterRayY = _letterCamPos.y / -_letterCamPos.z;
-
-    if (photoMeshes && photoMeshes.length) {
-        for (let i = 0; i < photoMeshes.length; i++) {
-            const photo = photoMeshes[i];
-            if (!photo) continue;
-
-            photo.getWorldPosition(_photoWorldPos);
-            _photoCamPos.copy(_photoWorldPos).applyMatrix4(camera.matrixWorldInverse);
-
-            if (_photoCamPos.z >= -0.1) continue;
-
-            // Ảnh nằm gần camera hơn lá thư (z lớn hơn vì nhìn theo -Z)
-            if (_photoCamPos.z > _letterCamPos.z) {
-                const photoRayX = _photoCamPos.x / -_photoCamPos.z;
-                const photoRayY = _photoCamPos.y / -_photoCamPos.z;
-                const offset = Math.hypot(photoRayX - letterRayX, photoRayY - letterRayY) * -_photoCamPos.z;
-                if (offset <= blockingRadius) {
-                    return false;
-                }
-            }
+    const photoParent = photos[0]?.parent ?? null;
+    let cur = hitObj;
+    while (cur) {
+        if (photos.includes(cur) || (photoParent && cur.parent === photoParent)) {
+            return { type: 'PHOTO', target: cur };
         }
+        cur = cur.parent;
     }
 
-    return true;
+    return { type: 'NONE', target: null };
 }

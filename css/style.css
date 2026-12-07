@@ -471,6 +471,310 @@ h1 {
     min-width: 176px;
 }
 
+/* ============ Hộp thoại bức thư bí mật ============ */
+#letter-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: max(14px, env(safe-area-inset-top, 0px))
+             max(14px, env(safe-area-inset-right, 0px))
+             max(14px, env(safe-area-inset-bottom, 0px))
+             max(14px, env(safe-area-inset-left, 0px));
+    box-sizing: border-box;
+    background: rgba(4, 9, 18, 0.84);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    animation: fade-in 0.3s ease both;
+}
+
+#letter-modal[hidden],
+#letter-lock-view[hidden],
+#letter-content-view[hidden] {
+    display: none;
+}
+
+#letter-lock-view,
+#letter-content-view {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 100%;
+}
+
+.heart-gate {
+    position: relative;
+    width: min(92vw, 430px, calc((100vh - 28px) * 420 / 390));
+    width: min(92vw, 430px, calc((100dvh - 28px) * 420 / 390));
+    aspect-ratio: 420 / 390;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    filter: drop-shadow(0 16px 40px rgba(120, 14, 42, 0.55))
+            drop-shadow(0 0 24px rgba(212, 175, 55, 0.25));
+    animation: heart-breathe 3.6s ease-in-out infinite;
+}
+
+.heart-gate.shake {
+    animation: heart-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.heart-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.letter-close-x {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 3;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(252, 238, 167, 0.42);
+    background: rgba(20, 8, 16, 0.82);
+    color: #fceea7;
+    font-size: 20px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.letter-close-x:active {
+    transform: scale(0.92);
+}
+
+.letter-close-x:focus-visible,
+#letter-toggle-pass:focus-visible,
+.heart-submit:focus-visible {
+    outline: 2px solid #fceea7;
+    outline-offset: 2px;
+}
+
+@media (hover: hover) {
+    .letter-close-x:hover {
+        background: rgba(212, 175, 55, 0.25);
+        border-color: #fceea7;
+    }
+}
+
+.heart-content {
+    position: relative;
+    z-index: 2;
+    width: 68%;
+    padding-top: 22%;
+    padding-bottom: 26%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+}
+
+.heart-title {
+    margin: 0;
+    color: #fceea7;
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: clamp(18px, 4.4vw, 23px);
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    line-height: 1.2;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
+}
+
+.heart-label {
+    color: rgba(252, 238, 167, 0.9);
+    font-size: clamp(11.5px, 2.8vw, 13px);
+    font-weight: 500;
+    letter-spacing: 0.2px;
+    line-height: 1.3;
+}
+
+.heart-input-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 210px;
+    display: flex;
+    align-items: center;
+}
+
+#letter-password {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 38px 9px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(252, 238, 167, 0.45);
+    background: rgba(12, 4, 10, 0.72);
+    color: #fff6d6;
+    font-family: inherit;
+    font-size: 14px;
+    letter-spacing: 1.5px;
+    text-align: center;
+    outline: none;
+    -webkit-user-select: text;
+    user-select: text;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+#letter-password::placeholder {
+    color: rgba(252, 238, 167, 0.48);
+    letter-spacing: 0.6px;
+}
+
+#letter-password:focus {
+    border-color: #fceea7;
+    box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.22);
+}
+
+#letter-toggle-pass {
+    position: absolute;
+    right: 6px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: rgba(252, 238, 167, 0.78);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+#letter-toggle-pass[hidden],
+#letter-toggle-pass svg[hidden] {
+    display: none;
+}
+
+@media (hover: hover) {
+    #letter-toggle-pass:hover {
+        color: #fceea7;
+    }
+}
+
+.heart-error {
+    min-height: 16px;
+    color: #ffb4c2;
+    font-size: 11.5px;
+    line-height: 1.3;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.heart-submit {
+    -webkit-appearance: none;
+    appearance: none;
+    min-height: 38px;
+    padding: 8px 24px;
+    border-radius: 999px;
+    border: 1px solid rgba(252, 238, 167, 0.65);
+    background: linear-gradient(135deg, rgba(212, 175, 55, 0.32), rgba(168, 32, 68, 0.48));
+    color: #fff3c4;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.heart-submit:active {
+    transform: scale(0.95);
+}
+
+@media (hover: hover) {
+    .heart-submit:hover {
+        background: linear-gradient(135deg, #d4af37, #e5c45c);
+        color: #24060f;
+        box-shadow: 0 0 20px rgba(252, 238, 167, 0.42);
+    }
+}
+
+/* Thẻ nội dung bức thư */
+.letter-paper {
+    position: relative;
+    width: min(92vw, 540px);
+    max-height: calc(100vh - 28px);
+    max-height: calc(100dvh - 28px);
+    padding: 28px 26px 22px;
+    box-sizing: border-box;
+    border-radius: 18px;
+    border: 1px solid rgba(212, 175, 55, 0.5);
+    background: radial-gradient(circle at top center, rgba(62, 14, 28, 0.96), rgba(22, 10, 18, 0.98) 72%);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78),
+                inset 0 0 0 1px rgba(252, 238, 167, 0.16),
+                0 0 36px rgba(180, 32, 68, 0.22);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    animation: letter-bloom 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.letter-paper-close-x {
+    top: 12px;
+    right: 12px;
+}
+
+.letter-wax-seal {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #9b1c3b, #52091c);
+    border: 1.5px solid rgba(252, 238, 167, 0.65);
+    box-shadow: 0 0 22px rgba(212, 175, 55, 0.35), 0 6px 14px rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.letter-body-scroll {
+    width: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 4px 6px;
+    box-sizing: border-box;
+    border-top: 1px solid rgba(212, 175, 55, 0.22);
+    border-bottom: 1px solid rgba(212, 175, 55, 0.22);
+}
+
+.letter-message {
+    margin: 10px 0;
+    color: #fdf2cf;
+    font-size: 15px;
+    line-height: 1.78;
+    text-align: left;
+    white-space: pre-wrap;
+    word-break: break-word;
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.letter-close-btn {
+    min-width: 160px;
+    flex-shrink: 0;
+}
+
 /* ============ Tối ưu cho điện thoại & màn hình nhỏ ============ */
 @media (max-width: 720px) {
     #webcam-wrapper {
@@ -540,6 +844,38 @@ h1 {
 
     .onboarding-tips p {
         font-size: 11px;
+    }
+
+    .heart-content {
+        width: 70%;
+        padding-top: 21%;
+        padding-bottom: 25%;
+        gap: 6px;
+    }
+
+    .heart-input-wrap {
+        max-width: 185px;
+    }
+
+    #letter-password {
+        padding: 7px 34px 7px 12px;
+        font-size: 13px;
+    }
+
+    .heart-submit {
+        min-height: 36px;
+        padding: 7px 20px;
+        font-size: 12px;
+    }
+
+    .letter-paper {
+        padding: 22px 18px 18px;
+        gap: 12px;
+    }
+
+    .letter-message {
+        font-size: 14px;
+        line-height: 1.72;
     }
 }
 
@@ -646,6 +982,69 @@ h1 {
         gap: 5px;
         margin-bottom: 12px;
     }
+
+    #letter-modal {
+        padding: max(8px, env(safe-area-inset-top, 0px))
+                 max(12px, env(safe-area-inset-right, 0px))
+                 max(8px, env(safe-area-inset-bottom, 0px))
+                 max(12px, env(safe-area-inset-left, 0px));
+    }
+
+    .heart-gate {
+        width: min(90vw, 390px, calc((100vh - 16px) * 420 / 390));
+        width: min(90vw, 390px, calc((100dvh - 16px) * 420 / 390));
+    }
+
+    .heart-content {
+        gap: 4px;
+        padding-top: 20%;
+        padding-bottom: 24%;
+    }
+
+    .heart-title {
+        font-size: 16px;
+    }
+
+    .heart-label {
+        font-size: 11px;
+    }
+
+    .heart-input-wrap {
+        max-width: 170px;
+    }
+
+    #letter-password {
+        padding: 6px 32px 6px 10px;
+        font-size: 12.5px;
+    }
+
+    .heart-error {
+        min-height: 13px;
+        font-size: 10.5px;
+    }
+
+    .heart-submit {
+        min-height: 32px;
+        padding: 5px 18px;
+        font-size: 11.5px;
+    }
+
+    .letter-paper {
+        max-height: calc(100vh - 16px);
+        max-height: calc(100dvh - 16px);
+        padding: 16px 18px 14px;
+        gap: 10px;
+    }
+
+    .letter-wax-seal {
+        width: 38px;
+        height: 38px;
+    }
+
+    .letter-message {
+        font-size: 13.5px;
+        line-height: 1.65;
+    }
 }
 
 @keyframes fade-in {
@@ -653,9 +1052,36 @@ h1 {
     to { opacity: 1; }
 }
 
+@keyframes heart-breathe {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.018); }
+}
+
+@keyframes heart-shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-9px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(4px); }
+}
+
+@keyframes letter-bloom {
+    from {
+        opacity: 0;
+        transform: scale(0.92) translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     #onboarding,
-    #toast {
+    #toast,
+    #letter-modal,
+    .heart-gate,
+    .letter-paper {
         animation: none;
     }
 }

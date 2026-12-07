@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&family=Playfair+Display:wght@400;600;700&display=swap">
-    <link rel="stylesheet" href="css/style.css?v=20261206-5">
+    <link rel="stylesheet" href="css/style.css?v=20261207-1">
 
     <script type="importmap">
     {
@@ -31,18 +31,19 @@
             "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
             "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
             "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm",
-            "./js/capture.js": "./js/capture.js?v=20261206-5",
-            "./js/config.js": "./js/config.js?v=20261206-5",
-            "./js/demo.js": "./js/demo.js?v=20261206-5",
-            "./js/effects.js": "./js/effects.js?v=20261206-5",
-            "./js/gestures.js": "./js/gestures.js?v=20261206-5",
-            "./js/particle.js": "./js/particle.js?v=20261206-5",
-            "./js/photos.js": "./js/photos.js?v=20261206-5",
-            "./js/scene.js": "./js/scene.js?v=20261206-5",
-            "./js/snow.js": "./js/snow.js?v=20261206-5",
-            "./js/tree.js": "./js/tree.js?v=20261206-5",
-            "./js/ui.js": "./js/ui.js?v=20261206-5",
-            "./js/utils.js": "./js/utils.js?v=20261206-5"
+            "./js/capture.js": "./js/capture.js?v=20261207-1",
+            "./js/config.js": "./js/config.js?v=20261207-1",
+            "./js/demo.js": "./js/demo.js?v=20261207-1",
+            "./js/effects.js": "./js/effects.js?v=20261207-1",
+            "./js/gestures.js": "./js/gestures.js?v=20261207-1",
+            "./js/letter.js": "./js/letter.js?v=20261207-1",
+            "./js/particle.js": "./js/particle.js?v=20261207-1",
+            "./js/photos.js": "./js/photos.js?v=20261207-1",
+            "./js/scene.js": "./js/scene.js?v=20261207-1",
+            "./js/snow.js": "./js/snow.js?v=20261207-1",
+            "./js/tree.js": "./js/tree.js?v=20261207-1",
+            "./js/ui.js": "./js/ui.js?v=20261207-1",
+            "./js/utils.js": "./js/utils.js?v=20261207-1"
         }
     }
     </script>
@@ -57,7 +58,7 @@
     <div id="canvas-container"></div>
 
     <div id="ui-layer">
-        <h1>Giáng Sinh An Lành</h1>
+        <h1>Giáng Sinh vuiii vẻ ạa</h1>
 
         <div id="toast" role="status" aria-live="polite" hidden></div>
 
@@ -90,7 +91,7 @@
                 <li>
                     <span class="gesture-emoji" aria-hidden="true">🤏</span>
                     <strong>Chụm 2 ngón tay <small>(ngón cái &amp; ngón trỏ)</small></strong>
-                    <span>Tự động chọn và phóng to bức ảnh gần nhất trước mắt · xòe tay hoặc nắm tay để quay lại.</span>
+                    <span>Tự động chọn và phóng to bức ảnh gần nhất hoặc mở bức thư ở giữa (có mật khẩu) · xòe tay hoặc nắm tay để quay lại.</span>
                 </li>
             </ul>
             <div class="onboarding-tips">
@@ -98,7 +99,7 @@
                     <strong>Mẹo dùng cử chỉ:</strong> Cấp quyền <b>Camera</b> khi trình duyệt hỏi và giữ bàn tay rõ trong khung hình ở nơi đủ sáng.
                 </p>
                 <p>
-                    <strong>Không có camera?</strong> Vẫn có thể kéo/vuốt để xoay, chụm 2 ngón trên màn hình hoặc cuộn để thu phóng, chạm trực tiếp vào ảnh để xem và chạm ngoài để đóng.
+                    <strong>Không có camera?</strong> Vẫn có thể kéo/vuốt để xoay, chụm 2 ngón trên màn hình hoặc cuộn để thu phóng, chạm trực tiếp vào ảnh hoặc bức thư ở giữa để mở và chạm ngoài để đóng.
                 </p>
             </div>
             <button class="upload-btn onboarding-start" id="onboarding-close" type="button">Bắt Đầu</button>
@@ -112,6 +113,61 @@
         <div id="status-info">Đang khởi tạo…</div>
     </div>
 
-    <script type="module" src="js/main.js?v=20261206-5"></script>
+    <!-- Hộp thoại bức thư bí mật -->
+    <div id="letter-modal" hidden role="dialog" aria-modal="true" aria-labelledby="letter-lock-title">
+        <div id="letter-lock-view">
+            <div class="heart-gate">
+                <svg class="heart-svg" viewBox="0 0 420 390" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="heart-fill-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#6b1429"/>
+                            <stop offset="52%" stop-color="#480c1c"/>
+                            <stop offset="100%" stop-color="#2a0611"/>
+                        </linearGradient>
+                        <linearGradient id="heart-stroke-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#fceea7"/>
+                            <stop offset="50%" stop-color="#d4af37"/>
+                            <stop offset="100%" stop-color="#f5d982"/>
+                        </linearGradient>
+                    </defs>
+                    <path class="heart-path" d="M 210 368 C 210 368, 22 252, 22 132 C 22 58, 80 18, 138 18 C 178 18, 202 44, 210 72 C 218 44, 242 18, 282 18 C 340 18, 398 58, 398 132 C 398 252, 210 368, 210 368 Z" fill="url(#heart-fill-grad)" stroke="url(#heart-stroke-grad)" stroke-width="2.5"/>
+                    <path class="heart-inner-ring" d="M 210 354 C 210 354, 36 244, 36 132 C 36 66, 88 30, 138 30 C 174 30, 198 54, 210 82 C 222 54, 246 30, 282 30 C 332 30, 384 66, 384 132 C 384 244, 210 354, 210 354 Z" fill="none" stroke="rgba(252, 238, 167, 0.28)" stroke-width="1"/>
+                </svg>
+
+                <button id="letter-close-lock" class="letter-close-x" type="button" aria-label="Đóng">×</button>
+
+                <form id="letter-form" class="heart-content" novalidate>
+                    <h2 id="letter-lock-title" class="heart-title">Bức Thư Bí Mật</h2>
+                    <label for="letter-password" class="heart-label">Nhập mật khẩu (dd/mm/yy)</label>
+                    <div class="heart-input-wrap">
+                        <input id="letter-password" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="dd/mm/yy">
+                        <button id="letter-toggle-pass" type="button" aria-label="Hiện mật khẩu" aria-pressed="false">
+                            <svg class="eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                            <svg class="eye-closed" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a21.8 21.8 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                        </button>
+                    </div>
+                    <div id="letter-error" class="heart-error" aria-live="polite"></div>
+                    <button id="letter-submit" class="heart-submit" type="submit">Mở Thư</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="letter-content-view" hidden>
+            <div class="letter-paper">
+                <button id="letter-close-content-x" class="letter-close-x letter-paper-close-x" type="button" aria-label="Đóng">×</button>
+                <div class="letter-wax-seal" aria-hidden="true">
+                    <svg viewBox="0 0 36 34" width="24" height="24">
+                        <path d="M18 31.5C18 31.5 2.5 21.8 2.5 11.2C2.5 5.6 7 2 11.8 2C15 2 17.2 4 18 6.4C18.8 4 21 2 24.2 2C29 2 33.5 5.6 33.5 11.2C33.5 21.8 18 31.5 18 31.5Z" fill="#fceea7"/>
+                    </svg>
+                </div>
+                <div class="letter-body-scroll">
+                    <p class="letter-message">mở bức thư này ra rồi, thì phải đồng ý đợi tôi đấy nhé:) toi vẫn luon đợi Bảo Trân sẵn sàng cho 1 mối quan hệ mớiii, bao lâu cũng duocc, miễn là có là duoc:) toi chưa bao giờ tin bản thân mình như vậy cả:) nhưng mà lần này toi muon tin bản thân toi, toi cũng muốn được b yêu:) và hơn hết là toi cũng muốn b được hạnh phúc, khoảng thời gian 1 năm làm bạn qua tuy chưa giúp toi hiểu hết về bạn, nhưng nó cũng giúp toi hiếu được 1 tíiiiii về bạn roii, tuy không nhiều nhưng mà có lẽ là đủ để toi dám dành thời gian và tình cảm để đợi bạn rồiii.Thồi dài roiii, chúc Bảo Trân giáng sinh vuii vẻ ạaa, IWALY.</p>
+                </div>
+                <button id="letter-close-content" class="upload-btn letter-close-btn" type="button">Đóng Thư</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="js/main.js?v=20261207-1"></script>
 </body>
 </html>

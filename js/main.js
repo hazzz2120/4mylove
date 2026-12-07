@@ -25,6 +25,12 @@ import {
     findPhotoRoot,
     pickRandomPhoto,
 } from './photos.js';
+import {
+    initLetter,
+    updateLetter,
+    getLetterGroup,
+    isLetterObject,
+} from './letter.js';
 import { updateParticles } from './particle.js';
 import {
     startGestures,
@@ -32,7 +38,15 @@ import {
     isGesturesLoading,
     onGestureStateChange,
 } from './gestures.js';
-import { initUI, closeFocus, hideLoader, showToast } from './ui.js';
+import {
+    initUI,
+    closeFocus,
+    hideLoader,
+    showToast,
+    openLetterModal,
+    closeLetterModal,
+    isLetterModalOpen,
+} from './ui.js';
 import { initDemo, isDemoMode, updateDemo } from './demo.js';
 import { damp } from './utils.js';
 
@@ -66,9 +80,16 @@ function boot() {
     createEffects();
     createSnow();
     initPhotos();
+    initLetter();
 
     initUI({
         onOnboardingClose: ensureGesturesStarted,
+        onLetterOpen: () => {
+            STATE.userControllingCamera = false;
+        },
+        onLetterClose: () => {
+            STATE.userControllingCamera = false;
+        },
     });
 
     setupCanvasTap();
@@ -177,8 +198,12 @@ function setupCanvasTap() {
 }
 
 function handleCanvasTap(clientX, clientY) {
+    if (isLetterModalOpen()) return;
+
     const photoGroup = getPhotoGroup();
-    if (!photoGroup.children.length) return;
+    const letterGroup = getLetterGroup();
+    const targets = [...(letterGroup ? [letterGroup] : []), ...photoGroup.children];
+    if (!targets.length) return;
 
     const rect = renderer.domElement.getBoundingClientRect();
     pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -187,9 +212,13 @@ function handleCanvasTap(clientX, clientY) {
     camera.updateMatrixWorld();
     mainGroup.updateMatrixWorld(true);
     raycaster.setFromCamera(pointerNDC, camera);
-    const hits = raycaster.intersectObjects(photoGroup.children, true);
+    const hits = raycaster.intersectObjects(targets, true);
 
     if (hits.length > 0) {
+        if (isLetterObject(hits[0].object)) {
+            openLetterModal();
+            return;
+        }
         const photoRoot = findPhotoRoot(hits[0].object);
         if (photoRoot) {
             if (STATE.mode !== 'FOCUS' || STATE.focusTarget !== photoRoot) {
@@ -269,6 +298,7 @@ function animate() {
     }
 
     updateParticles(dt, STATE.mode, STATE.focusTarget);
+    updateLetter(dt, STATE.mode);
     updateEffects(dt, STATE.mode);
     updateSnow();
     updateStar(dt, STATE.mode);

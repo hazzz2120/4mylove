@@ -8,8 +8,9 @@
  */
 import * as THREE from 'three';
 import { CONFIG, STATE, isTouchDevice, setMode } from './config.js';
-import { pickNearestPhoto } from './photos.js';
-import { setStatus, setDebug } from './ui.js';
+import { pickNearestPhoto, getPhotoMeshes } from './photos.js';
+import { shouldPinchOpenLetter } from './letter.js';
+import { setStatus, setDebug, openLetterModal, isLetterModalOpen } from './ui.js';
 
 const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm';
 const MODEL_PATH =
@@ -358,6 +359,11 @@ function drawHandDebug(landmarks) {
 function processGestures(result) {
     drawHandDebug(result.landmarks);
 
+    if (isLetterModalOpen()) {
+        setStatus('💌 Đang mở bức thư');
+        return;
+    }
+
     if (!result.landmarks?.length) {
         STATE.hand.detected = false;
         prevHand = null;
@@ -438,6 +444,11 @@ function processGestures(result) {
         setMode('TREE');
     } else if (pinchRatio < g.pinchRatio) {
         if (STATE.mode !== 'FOCUS') {
+            if (shouldPinchOpenLetter(getPhotoMeshes())) {
+                openLetterModal();
+                setStatus('💌 Chụm ngón · Mở bức thư');
+                return;
+            }
             const target = pickNearestPhoto();
             if (target) setMode('FOCUS', target);
         }
